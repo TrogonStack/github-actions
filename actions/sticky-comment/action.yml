@@ -9,8 +9,9 @@ inputs:
     description: >-
       File holding the comment body, posted as it stands. An empty path or a
       missing file skips the step rather than failing it, so it can run after a
-      step that failed before writing one. An empty file deletes the comment
-      an earlier run posted under the marker, because there is nothing to say.
+      step that failed before writing one. An empty or whitespace-only file
+      deletes every comment this token posted earlier under the marker,
+      because there is nothing to say.
     required: true
   marker:
     description: >-

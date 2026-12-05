@@ -10,10 +10,10 @@ import { render, streamLine } from "./report.mjs";
 
 export const DEFAULT_REPORT_NAME = "terragrunt-report.md";
 
-// Next to the report, so two runs in one job with a report path each also get
-// a comment path each.
+// Next to the report and named after all of it, so two runs in one job with
+// a report path each also get a comment path each, even `plan` and `plan.md`.
 export function commentPathOf(reportPath) {
-  return `${reportPath.replace(/\.md$/, "")}.comment.md`;
+  return `${reportPath}.comment.md`;
 }
 
 // Thrown for anything a caller can fix by editing their workflow, so main can

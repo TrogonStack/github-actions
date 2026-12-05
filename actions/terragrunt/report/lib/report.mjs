@@ -164,6 +164,9 @@ export function verdict(body) {
     if (line.startsWith("Apply complete! Resources: ")) {
       line = line.slice("Apply complete! Resources: ".length);
     }
+    // An apply that touched no resource but changed an output still changed
+    // something, and calling it a no-op would hide it.
+    if (isNoop(line) && body.includes("Changes to Outputs")) return "outputs only";
     return line;
   }
   if (body.includes("Changes to Outputs")) return "outputs only";
@@ -241,6 +244,9 @@ export function render({ lines, root, title, preamble = "" }) {
   let spent = 0;
   let budgetHit = false;
   let failed = false;
+  // A unit whose output named no outcome at all may have converged or may
+  // not; it still sits in the quiet table, but it never makes the run quiet.
+  let unknown = false;
 
   for (const unit of unitsOf(records, root)) {
     // The two streams are trimmed apart and joined afterwards rather than
@@ -271,6 +277,7 @@ export function render({ lines, root, title, preamble = "" }) {
     // unit missing from the report and a unit that converged are not the same
     // thing, and a reviewer cannot tell them apart.
     if (isNoop(unitVerdict)) {
+      if (unitVerdict === "no output") unknown = true;
       quiet += `| \`${unit}\` | ${unitVerdict} |\n`;
       continue;
     }
@@ -342,7 +349,7 @@ export function render({ lines, root, title, preamble = "" }) {
 
   // Nothing to review: every unit ran and left its provider as it found it.
   // A failure, a change or a run with no unit at all is never unchanged.
-  const unchanged = !failed && rows === "" && quiet !== "";
+  const unchanged = !failed && !unknown && rows === "" && quiet !== "";
 
   return { markdown: out, records: records.length, unchanged };
 }

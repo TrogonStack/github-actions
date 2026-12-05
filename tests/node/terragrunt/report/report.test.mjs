@@ -265,3 +265,18 @@ test("a change, a failure or a run with no unit is not unchanged", () => {
     assert.equal(render({ lines: FIXTURES[name], root: ROOT, title: "Plan" }).unchanged, false, name);
   }
 });
+
+test("an apply that changed only outputs is not a no-op", () => {
+  const body = 'Changes to Outputs:\n  + endpoint = "x"\n\nApply complete! Resources: 0 added, 0 changed, 0 destroyed.\n';
+  assert.equal(verdict(body), "outputs only");
+});
+
+test("a unit with no recognisable outcome never makes the run unchanged", () => {
+  const lines = [
+    ...FIXTURES["no-changes"],
+    JSON.stringify({ level: "stdout", "working-dir": `${ROOT}/mystery`, msg: "something tofu said\n" }),
+  ];
+  const report = render({ lines, root: ROOT, title: "Plan" });
+  assert.match(report.markdown, /\| `mystery` \| no output \|/);
+  assert.equal(report.unchanged, false);
+});

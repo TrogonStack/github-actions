@@ -247,8 +247,8 @@ test("run forwards a cancellation to the command's process group", async () => {
 });
 
 test("commentPathOf sits next to the report", () => {
-  assert.equal(commentPathOf("/tmp/plan.md"), "/tmp/plan.comment.md");
-  assert.equal(commentPathOf("/tmp/plan"), "/tmp/plan.comment.md");
+  assert.equal(commentPathOf("/tmp/plan.md"), "/tmp/plan.md.comment.md");
+  assert.notEqual(commentPathOf("/tmp/plan"), commentPathOf("/tmp/plan.md"));
 });
 
 test("run leaves the comment empty and the report whole when every unit is unchanged", async () => {
@@ -266,7 +266,7 @@ test("run leaves the comment empty and the report whole when every unit is uncha
   });
 
   assert.equal(result.exitCode, 0);
-  assert.equal(result.commentPath, path.join(dir, "plan.comment.md"));
+  assert.equal(result.commentPath, path.join(dir, "plan.md.comment.md"));
   assert.equal(fs.readFileSync(result.commentPath, "utf8"), "");
   assert.match(fs.readFileSync(reportPath, "utf8"), /Every unit matches its configuration/);
 });

@@ -143,17 +143,20 @@ export async function post({ client, owner, repo, number, marker, body }) {
 
 // An empty file says there is nothing to report, so the comment an earlier run
 // left is wrong now and goes. Not hidden: a hidden comment still claims what it
-// said, one click away.
+// said, one click away. Every match goes, not only the first, so a duplicate
+// two concurrent runs posted does not survive to say something stale.
 export async function remove({ client, owner, repo, number, marker }) {
   const { viewer, comments } = await listComments({ client, owner, repo, number });
-  const existing = findExisting({ comments, viewer, marker });
+  const existing = comments.filter((comment) => findExisting({ comments: [comment], viewer, marker }));
 
-  if (!existing) {
+  if (existing.length === 0) {
     return { action: "skipped", reason: "Nothing to post, and no earlier comment to take down." };
   }
 
-  await client.request("DELETE", `/repos/${owner}/${repo}/issues/comments/${existing.databaseId}`);
-  return { action: "deleted", id: existing.databaseId };
+  for (const comment of existing) {
+    await client.request("DELETE", `/repos/${owner}/${repo}/issues/comments/${comment.databaseId}`);
+  }
+  return { action: "deleted", ids: existing.map((comment) => comment.databaseId) };
 }
 
 export async function run({ inputs, event, env, fetch }) {
@@ -219,8 +222,13 @@ export async function main() {
       return;
     }
 
+    if (result.action === "deleted") {
+      info(`Nothing to post; deleted comment ${result.ids.join(", ")}.`);
+      return;
+    }
+
     info(`Comment ${result.id} ${result.action}.`);
-    if (result.action !== "deleted") setOutput("comment-id", String(result.id));
+    setOutput("comment-id", String(result.id));
   } catch (thrown) {
     setFailed(thrown.message);
   }
