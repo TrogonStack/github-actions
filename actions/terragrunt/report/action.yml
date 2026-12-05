@@ -45,6 +45,11 @@ inputs:
 outputs:
   report-path:
     description: The file the report was written to, ready to post as a comment.
+  comment-path:
+    description: >-
+      The report as a pull request comment: the same markdown, or an empty file
+      when every unit is unchanged, so `sticky-comment` takes down the comment
+      an earlier push left instead of posting one with nothing to review.
   exit-code:
     description: The command's exit status. The step fails with it when it is not zero.
 

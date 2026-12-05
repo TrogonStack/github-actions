@@ -26,13 +26,19 @@ jobs:
       - if: ${{ !cancelled() && github.event_name == 'pull_request' }}
         uses: TrogonStack/github-actions/actions/sticky-comment@<sha> # vX.Y.Z
         with:
-          path: ${{ steps.plan.outputs.report-path }}
+          path: ${{ steps.plan.outputs.comment-path }}
           marker: terraform-plan
 ```
 
 `!cancelled()` rather than the default, so a failed step still comments. An
 empty path or a missing file skips the step instead of failing it, because the
 step that writes it may have failed before it got that far.
+
+An empty or whitespace-only file deletes every comment this token left under
+the marker, and posts nothing. A hidden comment, or one another account wrote,
+is left alone. `terragrunt/report` writes one to `comment-path` when every unit
+is unchanged, so a pull request whose plan used to change something, and no
+longer does, keeps no comment saying it still does.
 
 ### Several comments on one pull request
 
@@ -44,7 +50,7 @@ second replaces the first.
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `path` | required | File holding the comment body, posted as it stands. |
+| `path` | required | File holding the comment body, posted as it stands. An empty or whitespace-only file deletes the earlier comment instead. |
 | `marker` | required | Identity of the comment, unique within the pull request. Letters and digits, joined by single dots, dashes or underscores. |
 | `token` | `github.token` | Reads and writes the comments. Needs `pull-requests: write`. |
 
@@ -52,7 +58,7 @@ second replaces the first.
 
 | Output | Description |
 | --- | --- |
-| `comment-id` | ID of the comment created or updated. Empty when the step skipped. |
+| `comment-id` | ID of the comment created or updated. Empty when the step skipped or deleted it. |
 
 ## Fixed behaviour
 

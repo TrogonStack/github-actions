@@ -253,6 +253,64 @@ test("an empty path skips without calling GitHub", async () => {
   assert.equal(github.calls.length, 0);
 });
 
+test("an empty file deletes the comment an earlier run left", async () => {
+  const github = fakeGitHub({ pages: [[comment({ databaseId: 5 })]] });
+  const result = await run({
+    inputs: { path: reportFile(""), marker: "plan", token: "t" },
+    event: EVENT,
+    env: ENV,
+    fetch: github.fetch,
+  });
+
+  assert.deepEqual(result, { action: "deleted", ids: [5] });
+  const [write, ...rest] = writes(github.calls);
+  assert.equal(rest.length, 0);
+  assert.equal(write.method, "DELETE");
+  assert.equal(write.url, "https://api.example.test/repos/acme/widgets/issues/comments/5");
+});
+
+test("an empty file deletes every duplicate under the marker", async () => {
+  const github = fakeGitHub({ pages: [[comment({ databaseId: 5 }), comment({ databaseId: 6 })]] });
+  const result = await run({
+    inputs: { path: reportFile(""), marker: "plan", token: "t" },
+    event: EVENT,
+    env: ENV,
+    fetch: github.fetch,
+  });
+
+  assert.deepEqual(result, { action: "deleted", ids: [5, 6] });
+  assert.deepEqual(
+    writes(github.calls).map((call) => [call.method, call.url.split("/").at(-1)]),
+    [["DELETE", "5"], ["DELETE", "6"]],
+  );
+});
+
+test("an empty file with no earlier comment posts nothing", async () => {
+  const github = fakeGitHub({ pages: [[comment({ body: "<!-- other -->\nold" })]] });
+  const result = await run({
+    inputs: { path: reportFile("\n"), marker: "plan", token: "t" },
+    event: EVENT,
+    env: ENV,
+    fetch: github.fetch,
+  });
+
+  assert.equal(result.action, "skipped");
+  assert.equal(writes(github.calls).length, 0);
+});
+
+test("an empty file never deletes a comment another account wrote", async () => {
+  const github = fakeGitHub({ pages: [[comment({ author: { login: "someone" } })]] });
+  const result = await run({
+    inputs: { path: reportFile(""), marker: "plan", token: "t" },
+    event: EVENT,
+    env: ENV,
+    fetch: github.fetch,
+  });
+
+  assert.equal(result.action, "skipped");
+  assert.equal(writes(github.calls).length, 0);
+});
+
 test("a refused write names the status", async () => {
   const fetch = async () => new Response("Resource not accessible by integration", { status: 403 });
   await assert.rejects(

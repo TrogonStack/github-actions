@@ -141,6 +141,24 @@ export async function post({ client, owner, repo, number, marker, body }) {
   return { action: "created", id: created.id };
 }
 
+// An empty file says there is nothing to report, so the comment an earlier run
+// left is wrong now and goes. Not hidden: a hidden comment still claims what it
+// said, one click away. Every match goes, not only the first, so a duplicate
+// two concurrent runs posted does not survive to say something stale.
+export async function remove({ client, owner, repo, number, marker }) {
+  const { viewer, comments } = await listComments({ client, owner, repo, number });
+  const existing = comments.filter((comment) => findExisting({ comments: [comment], viewer, marker }));
+
+  if (existing.length === 0) {
+    return { action: "skipped", reason: "Nothing to post, and no earlier comment to take down." };
+  }
+
+  for (const comment of existing) {
+    await client.request("DELETE", `/repos/${owner}/${repo}/issues/comments/${comment.databaseId}`);
+  }
+  return { action: "deleted", ids: existing.map((comment) => comment.databaseId) };
+}
+
 export async function run({ inputs, event, env, fetch }) {
   const marker = markerOf(inputs.marker);
 
@@ -160,19 +178,24 @@ export async function run({ inputs, event, env, fetch }) {
   }
 
   const [owner, repo] = env.GITHUB_REPOSITORY.split("/");
-  const serverUrl = env.GITHUB_SERVER_URL || "https://github.com";
-  const body = renderBody({
-    marker,
-    content: fs.readFileSync(inputs.path, "utf8"),
-    runUrl: `${serverUrl}/${owner}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,
-    sha: event?.pull_request?.head?.sha ?? env.GITHUB_SHA,
-  });
-
   const client = createClient({
     token: inputs.token,
     apiUrl: env.GITHUB_API_URL || "https://api.github.com",
     graphqlUrl: env.GITHUB_GRAPHQL_URL || "https://api.github.com/graphql",
     fetch,
+  });
+
+  const content = fs.readFileSync(inputs.path, "utf8");
+  if (content.trim() === "") {
+    return remove({ client, owner, repo, number, marker });
+  }
+
+  const serverUrl = env.GITHUB_SERVER_URL || "https://github.com";
+  const body = renderBody({
+    marker,
+    content,
+    runUrl: `${serverUrl}/${owner}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,
+    sha: event?.pull_request?.head?.sha ?? env.GITHUB_SHA,
   });
 
   return post({ client, owner, repo, number, marker, body });
@@ -196,6 +219,11 @@ export async function main() {
 
     if (result.action === "skipped") {
       info(result.reason);
+      return;
+    }
+
+    if (result.action === "deleted") {
+      info(`Nothing to post; deleted comment ${result.ids.join(", ")}.`);
       return;
     }
 

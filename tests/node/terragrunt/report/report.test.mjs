@@ -254,3 +254,29 @@ test("a malformed record does not take the report down", () => {
 test("the preamble sits under the title", () => {
   assert.match(report("no-changes", { preamble: "Dev account." }), /^### Plan\n\nDev account\.\n\nEvery unit/);
 });
+
+test("a run where every unit is unchanged is unchanged", () => {
+  assert.equal(render({ lines: FIXTURES["no-changes"], root: ROOT, title: "Plan" }).unchanged, true);
+  assert.equal(render({ lines: FIXTURES.apply.slice(4), root: ROOT, title: "Apply" }).unchanged, true);
+});
+
+test("a change, a failure or a run with no unit is not unchanged", () => {
+  for (const name of ["changes", "outputs-only", "failed", "error-only", "root-failure", "not-terragrunt"]) {
+    assert.equal(render({ lines: FIXTURES[name], root: ROOT, title: "Plan" }).unchanged, false, name);
+  }
+});
+
+test("an apply that changed only outputs is not a no-op", () => {
+  const body = 'Changes to Outputs:\n  + endpoint = "x"\n\nApply complete! Resources: 0 added, 0 changed, 0 destroyed.\n';
+  assert.equal(verdict(body), "outputs only");
+});
+
+test("a unit with no recognisable outcome never makes the run unchanged", () => {
+  const lines = [
+    ...FIXTURES["no-changes"],
+    JSON.stringify({ level: "stdout", "working-dir": `${ROOT}/mystery`, msg: "something tofu said\n" }),
+  ];
+  const report = render({ lines, root: ROOT, title: "Plan" });
+  assert.match(report.markdown, /\| `mystery` \| no output \|/);
+  assert.equal(report.unchanged, false);
+});
