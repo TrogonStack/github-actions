@@ -10,6 +10,12 @@ import { render, streamLine } from "./report.mjs";
 
 export const DEFAULT_REPORT_NAME = "terragrunt-report.md";
 
+// Next to the report, so two runs in one job with a report path each also get
+// a comment path each.
+export function commentPathOf(reportPath) {
+  return `${reportPath.replace(/\.md$/, "")}.comment.md`;
+}
+
 // Thrown for anything a caller can fix by editing their workflow, so main can
 // report it as a GitHub error annotation rather than a stack trace.
 export class InputError extends Error {}
@@ -86,11 +92,13 @@ export async function run({
 }) {
   const lines = [];
   let streamError;
+  const commentPath = commentPathOf(reportPath);
 
   // Gone before anything runs, so the path never holds a report from an earlier
   // run in the job. A render that fails returns no path, but a later step
   // reading the default path directly would otherwise post the old report.
   fs.rmSync(reportPath, { force: true });
+  fs.rmSync(commentPath, { force: true });
 
   // `exec 2>&1` inside the shell rather than two pipes merged here, because two
   // pipes are read in whatever order they become ready, and a diagnostic would
@@ -154,7 +162,7 @@ export async function run({
     report = render({ lines, root, title, preamble });
   } catch (error) {
     warning(`The run finished with status ${exitCode} but rendering its report did not: ${error.message}`);
-    return { exitCode: exitCode === 0 ? 1 : exitCode, reportPath: "" };
+    return { exitCode: exitCode === 0 ? 1 : exitCode, reportPath: "", commentPath: "" };
   }
 
   if (report.records === 0) {
@@ -165,6 +173,13 @@ export async function run({
 
   fs.mkdirSync(path.dirname(reportPath), { recursive: true });
   fs.writeFileSync(reportPath, report.markdown, "utf8");
+  // Empty rather than absent when there is nothing to review, so a comment
+  // step can tell "take down the comment an earlier push left" from "the step
+  // that writes this never got that far". The report itself stays whole,
+  // because the job summary and anything parsing the file still want every
+  // unit. A failed command is never quiet, whatever the log says.
+  const quiet = exitCode === 0 && report.unchanged;
+  fs.writeFileSync(commentPath, quiet ? "" : report.markdown, "utf8");
 
   if (summary) {
     if (process.env.GITHUB_STEP_SUMMARY) {
@@ -174,13 +189,14 @@ export async function run({
     }
   }
 
-  return { exitCode, reportPath };
+  return { exitCode, reportPath, commentPath };
 }
 
 export async function main() {
   try {
-    const { exitCode, reportPath } = await run(readInputs());
+    const { exitCode, reportPath, commentPath } = await run(readInputs());
     setOutput("report-path", reportPath);
+    setOutput("comment-path", commentPath);
     setOutput("exit-code", String(exitCode));
     if (exitCode !== 0) {
       // Not `setFailed`: the command has already said what went wrong, in the

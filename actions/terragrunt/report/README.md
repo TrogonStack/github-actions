@@ -89,6 +89,7 @@ overwrites the first.
 | Output | Description |
 | --- | --- |
 | `report-path` | The file the report was written to. Empty when rendering failed. |
+| `comment-path` | The report as a pull request comment, next to `report-path`: the same markdown, or an empty file when every unit is unchanged. Empty when rendering failed. |
 | `exit-code` | The command's exit status. |
 
 ## Fixed behaviour
@@ -112,6 +113,11 @@ These are not inputs, on purpose.
 - A unit that left its provider as it found it is a row in a collapsed
   `Unchanged` table, not a diff. It is still listed, because a unit that
   converged and a unit missing from the run are different things.
+- A run in which every unit is unchanged has nothing to review, so its
+  `comment-path` file is empty. `sticky-comment` reads an empty file as "take
+  down the earlier comment". `report-path` and the job summary still hold the
+  whole report. A failed command, a changed unit or a run with no unit is
+  never quiet.
 - A failed unit shows tofu's own diagnostics, falling back to Terragrunt's
   error records when tofu wrote nothing. A unit that failed only because a
   dependency did has a row and nothing else, and the line above the table says

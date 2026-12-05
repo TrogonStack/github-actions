@@ -141,6 +141,21 @@ export async function post({ client, owner, repo, number, marker, body }) {
   return { action: "created", id: created.id };
 }
 
+// An empty file says there is nothing to report, so the comment an earlier run
+// left is wrong now and goes. Not hidden: a hidden comment still claims what it
+// said, one click away.
+export async function remove({ client, owner, repo, number, marker }) {
+  const { viewer, comments } = await listComments({ client, owner, repo, number });
+  const existing = findExisting({ comments, viewer, marker });
+
+  if (!existing) {
+    return { action: "skipped", reason: "Nothing to post, and no earlier comment to take down." };
+  }
+
+  await client.request("DELETE", `/repos/${owner}/${repo}/issues/comments/${existing.databaseId}`);
+  return { action: "deleted", id: existing.databaseId };
+}
+
 export async function run({ inputs, event, env, fetch }) {
   const marker = markerOf(inputs.marker);
 
@@ -160,19 +175,24 @@ export async function run({ inputs, event, env, fetch }) {
   }
 
   const [owner, repo] = env.GITHUB_REPOSITORY.split("/");
-  const serverUrl = env.GITHUB_SERVER_URL || "https://github.com";
-  const body = renderBody({
-    marker,
-    content: fs.readFileSync(inputs.path, "utf8"),
-    runUrl: `${serverUrl}/${owner}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,
-    sha: event?.pull_request?.head?.sha ?? env.GITHUB_SHA,
-  });
-
   const client = createClient({
     token: inputs.token,
     apiUrl: env.GITHUB_API_URL || "https://api.github.com",
     graphqlUrl: env.GITHUB_GRAPHQL_URL || "https://api.github.com/graphql",
     fetch,
+  });
+
+  const content = fs.readFileSync(inputs.path, "utf8");
+  if (content.trim() === "") {
+    return remove({ client, owner, repo, number, marker });
+  }
+
+  const serverUrl = env.GITHUB_SERVER_URL || "https://github.com";
+  const body = renderBody({
+    marker,
+    content,
+    runUrl: `${serverUrl}/${owner}/${repo}/actions/runs/${env.GITHUB_RUN_ID}`,
+    sha: event?.pull_request?.head?.sha ?? env.GITHUB_SHA,
   });
 
   return post({ client, owner, repo, number, marker, body });
@@ -200,7 +220,7 @@ export async function main() {
     }
 
     info(`Comment ${result.id} ${result.action}.`);
-    setOutput("comment-id", String(result.id));
+    if (result.action !== "deleted") setOutput("comment-id", String(result.id));
   } catch (thrown) {
     setFailed(thrown.message);
   }

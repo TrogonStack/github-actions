@@ -8,6 +8,7 @@ import {
   DEFAULT_REPORT_NAME,
   InputError,
   childEnv,
+  commentPathOf,
   readInputs,
   run,
 } from "../../../../actions/terragrunt/report/lib/index.mjs";
@@ -243,4 +244,84 @@ test("run forwards a cancellation to the command's process group", async () => {
   const result = await pending;
   assert.ok(fs.existsSync(marker), "the grandchild never saw the interrupt");
   assert.notEqual(result.exitCode, 0);
+});
+
+test("commentPathOf sits next to the report", () => {
+  assert.equal(commentPathOf("/tmp/plan.md"), "/tmp/plan.comment.md");
+  assert.equal(commentPathOf("/tmp/plan"), "/tmp/plan.comment.md");
+});
+
+test("run leaves the comment empty and the report whole when every unit is unchanged", async () => {
+  const dir = scratch();
+  const reportPath = path.join(dir, "plan.md");
+
+  const result = await capture({
+    command: replay(dir, "no-changes"),
+    title: "Plan",
+    workingDirectory: dir,
+    root: ROOT,
+    reportPath,
+    summary: false,
+    env: { ...process.env, LOG: path.join(dir, "no-changes.jsonl") },
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.equal(result.commentPath, path.join(dir, "plan.comment.md"));
+  assert.equal(fs.readFileSync(result.commentPath, "utf8"), "");
+  assert.match(fs.readFileSync(reportPath, "utf8"), /Every unit matches its configuration/);
+});
+
+test("run comments the whole report when a unit changes", async () => {
+  const dir = scratch();
+  const reportPath = path.join(dir, "plan.md");
+
+  const result = await capture({
+    command: replay(dir, "changes"),
+    title: "Plan",
+    workingDirectory: dir,
+    root: ROOT,
+    reportPath,
+    summary: false,
+    env: { ...process.env, LOG: path.join(dir, "changes.jsonl") },
+  });
+
+  assert.equal(fs.readFileSync(result.commentPath, "utf8"), fs.readFileSync(reportPath, "utf8"));
+});
+
+test("run comments the whole report when the command fails, even if every unit is unchanged", async () => {
+  const dir = scratch();
+  const reportPath = path.join(dir, "plan.md");
+
+  const result = await capture({
+    command: `${replay(dir, "no-changes")}; exit 1`,
+    title: "Plan",
+    workingDirectory: dir,
+    root: ROOT,
+    reportPath,
+    summary: false,
+    env: { ...process.env, LOG: path.join(dir, "no-changes.jsonl") },
+  });
+
+  assert.equal(result.exitCode, 1);
+  assert.equal(fs.readFileSync(result.commentPath, "utf8"), fs.readFileSync(reportPath, "utf8"));
+});
+
+test("run removes a comment an earlier run left before the command starts", async () => {
+  const dir = scratch();
+  const reportPath = path.join(dir, "plan.md");
+  const commentPath = commentPathOf(reportPath);
+  fs.writeFileSync(commentPath, "stale");
+
+  const result = await capture({
+    command: 'test ! -e "$COMMENT"',
+    title: "Plan",
+    workingDirectory: dir,
+    root: ROOT,
+    reportPath,
+    summary: false,
+    env: { ...process.env, COMMENT: commentPath },
+  });
+
+  assert.equal(result.exitCode, 0);
+  assert.doesNotMatch(fs.readFileSync(commentPath, "utf8"), /stale/);
 });

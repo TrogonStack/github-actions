@@ -340,5 +340,9 @@ export function render({ lines, root, title, preamble = "" }) {
     out += "</details>\n";
   }
 
-  return { markdown: out, records: records.length };
+  // Nothing to review: every unit ran and left its provider as it found it.
+  // A failure, a change or a run with no unit at all is never unchanged.
+  const unchanged = !failed && rows === "" && quiet !== "";
+
+  return { markdown: out, records: records.length, unchanged };
 }
