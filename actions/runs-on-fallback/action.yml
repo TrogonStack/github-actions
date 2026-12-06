@@ -10,8 +10,8 @@ inputs:
     description: >-
       Token that can list self-hosted runners: Administration read for the
       `repository` scope, Self-hosted runners read for the `organization` scope.
-      The default `GITHUB_TOKEN` cannot, so pass a GitHub App token or a
-      fine-grained personal access token. Empty selects the fallback.
+      The default `GITHUB_TOKEN` cannot, so pass a GitHub App installation
+      token. Personal access tokens are not supported. Empty selects the fallback.
     required: false
     default: ""
   self-hosted-labels:
