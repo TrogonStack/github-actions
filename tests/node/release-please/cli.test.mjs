@@ -9,7 +9,6 @@ const entry = path.resolve(import.meta.dirname, "../../../actions/release-please
 
 function config(overrides = {}) {
   return {
-    signoff: "Release contributor",
     "initial-version": "0.0.1",
     "bump-minor-pre-major": true,
     packages: { ".": {} },
@@ -17,7 +16,11 @@ function config(overrides = {}) {
   };
 }
 
-function run(t, contents, initial = "true", script = entry) {
+// Shaped like the tokens GitHub issues, never real ones.
+const APP_TOKEN = `ghs_${"a".repeat(36)}`;
+const WORKFLOW_TOKEN = `ghs_${"w".repeat(36)}`;
+
+function run(t, contents, initial = "true", script = entry, tokens = {}) {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "release-please-cli-"));
   t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   if (contents !== undefined) {
@@ -25,7 +28,14 @@ function run(t, contents, initial = "true", script = entry) {
     fs.writeFileSync(path.join(workspace, ".github/release-please-config.json"), JSON.stringify(contents));
   }
   const result = spawnSync(process.execPath, [script], {
-    env: { ...process.env, GITHUB_WORKSPACE: workspace, INPUT_REQUIRE_INITIAL_VERSION: initial },
+    env: {
+      ...process.env,
+      GITHUB_WORKSPACE: workspace,
+      INPUT_REQUIRE_INITIAL_VERSION: initial,
+      INPUT_TOKEN: APP_TOKEN,
+      WORKFLOW_TOKEN,
+      ...tokens,
+    },
     encoding: "utf8",
   });
   assert.equal(result.error, undefined);
@@ -39,10 +49,28 @@ function rejected(result, pattern) {
   assert.equal(result.stderr, "");
 }
 
-test("CLI rejects missing, blank, and non-string signoff", (t) => {
-  for (const value of [undefined, "", " \t ", null, false, 123, [], {}]) {
+test("CLI rejects any signoff", (t) => {
+  for (const value of ["SHT Bot", "", null, false]) {
     rejected(run(t, config({ signoff: value })), /signoff/);
   }
+});
+
+test("CLI accepts only a GitHub App installation token other than github.token", (t) => {
+  const cases = [
+    [`ghp_${"p".repeat(36)}`, /classic personal access token/],
+    [`github_pat_${"p".repeat(60)}`, /fine-grained personal access token/],
+    [`gho_${"o".repeat(36)}`, /OAuth user token/],
+    [`ghu_${"u".repeat(36)}`, /GitHub App user token/],
+    [WORKFLOW_TOKEN, /github\.token/],
+    ["not-a-token", /not a GitHub App installation token/],
+    ["", /empty/],
+  ];
+  for (const [token, pattern] of cases) {
+    const result = run(t, config(), "true", entry, { INPUT_TOKEN: token });
+    rejected(result, pattern);
+    if (token) assert.ok(!result.stdout.includes(token), "the token must never be printed");
+  }
+  assert.equal(run(t, config()).status, 0);
 });
 
 test("CLI rejects forbidden root and package policy flags", (t) => {
@@ -56,8 +84,9 @@ test("CLI rejects forbidden root and package policy flags", (t) => {
   }
 });
 
-test("disabling initial-version validation preserves policy and signoff validation", (t) => {
-  rejected(run(t, config({ signoff: "" }), "false"), /signoff/);
+test("disabling initial-version validation preserves policy, signoff, and token validation", (t) => {
+  rejected(run(t, config({ signoff: "SHT Bot" }), "false"), /signoff/);
+  rejected(run(t, config(), "false", entry, { INPUT_TOKEN: `ghp_${"p".repeat(36)}` }), /personal access token/);
   rejected(run(t, config({ draft: true }), "false"), /draft/);
   rejected(run(t, undefined, "false"), /Check the repository out/);
 });
@@ -76,7 +105,7 @@ test("CLI accepts native defaults and package release-type variation", (t) => {
 });
 
 test("initial-version opt-out accepts missing initial versions when mandatory guards pass", (t) => {
-  const result = run(t, { signoff: "Release contributor", "bump-minor-pre-major": true, packages: { ".": {} } }, "false");
+  const result = run(t, { "bump-minor-pre-major": true, packages: { ".": {} } }, "false");
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /not checked/);
 });

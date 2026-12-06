@@ -17,7 +17,6 @@ test("upstream release execution loads the config response guard", () => {
 });
 
 const snapshot = JSON.stringify({
-  signoff: "Release contributor",
   "initial-version": "0.0.1",
   "bump-minor-pre-major": true,
   packages: { ".": {} },
@@ -76,10 +75,10 @@ test("unrelated blobs, repositories, and API hosts pass through", async () => {
   }
 });
 
-test("preload policy always checks signoff and supports initial-version opt-out", () => {
-  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "", "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }), /signoff/);
-  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "Release contributor", "bump-minor-pre-major": true, packages: { ".": {} } }) }), /initial-version/);
-  assert.doesNotThrow(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "Release contributor", "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }));
+test("preload policy always rejects signoff and supports initial-version opt-out", () => {
+  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "SHT Bot", "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }), /signoff/);
+  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, packages: { ".": {} } }) }), /initial-version/);
+  assert.doesNotThrow(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }));
 });
 
 test("Node preload guards fetch before the action entry point executes", () => {

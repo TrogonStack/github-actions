@@ -10,7 +10,8 @@ import {
   readConfig,
   validateInitialVersion,
   validateReleaseDefaults,
-  validateSignoff,
+  rejectSignoff,
+  validateToken,
 } from "../../../actions/release-please/lib/index.mjs";
 
 // assert.throws does not hand back the error, and every failure case here is
@@ -236,21 +237,31 @@ test("policy validation requires a nonempty package object and valid option obje
   }
 });
 
-test("signoff requires a root nonempty string without imposing an identity", () => {
-  for (const signoff of [undefined, "", " \t ", null, false, 123, [], {}]) {
-    failure(() => validateSignoff({ signoff }));
+test("signoff is rejected whenever the key is present", () => {
+  for (const signoff of [undefined, "", "Example Bot", null, false]) {
+    const error = failure(() => rejectSignoff({ signoff }));
+    assert.match(error.message, /signoff/);
   }
-  failure(() => validateSignoff([]));
-  validateSignoff({ signoff: "Example Bot" });
-  validateSignoff({ signoff: "  Another contributor  " });
-  failure(() => validateSignoff({ packages: { ".": { signoff: "Example Bot" } } }));
+  failure(() => rejectSignoff([]));
+  rejectSignoff({ packages: { ".": {} } });
+});
+
+test("token must be a GitHub App installation token other than the workflow's", () => {
+  const app = `ghs_${"a".repeat(36)}`;
+  const workflow = `ghs_${"w".repeat(36)}`;
+  for (const token of [`ghp_${"p".repeat(36)}`, `github_pat_${"p".repeat(60)}`, `gho_${"o".repeat(36)}`, `ghu_${"u".repeat(36)}`, workflow, "opaque", "", "  ", undefined]) {
+    const error = failure(() => validateToken(token, workflow));
+    if (token?.trim()) assert.ok(!error.message.includes(token), "the token must never appear in the message");
+  }
+  validateToken(app, workflow);
+  validateToken(app, undefined);
 });
 
 test("the repository's own configuration satisfies mandatory release validation", () => {
   const root = path.resolve(import.meta.dirname, "../../..");
   const config = readConfig(root);
   validateReleaseDefaults(config);
-  validateSignoff(config);
+  rejectSignoff(config);
 });
 
 test("always-bump-patch versioning is rejected at its effective package value", () => {

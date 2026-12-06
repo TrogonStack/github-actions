@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getBooleanInput, info, setFailed } from "./core.mjs";
+import { getBooleanInput, getInput, info, setFailed } from "./core.mjs";
 
 export const CONFIG_FILE = ".github/release-please-config.json";
 
@@ -123,12 +123,47 @@ export function validateReleaseDefaults(config) {
   }
 }
 
-export function validateSignoff(config) {
+// Release commits come from a GitHub App, which GitHub signs and attributes on
+// its own. A `Signed-off-by` trailer would name an account that did not write
+// the commit, and a bot cannot make the DCO attestation a sign-off stands for.
+export function rejectSignoff(config) {
   if (!isPlainObject(config)) {
     throw new InputError(`${CONFIG_FILE} must be a JSON object.`);
   }
-  if (!isSet(config.signoff)) {
-    throw new InputError(`${CONFIG_FILE} must set a non-empty string \`signoff\` for release commits.`);
+  if (Object.hasOwn(config, "signoff")) {
+    throw new InputError(
+      `${CONFIG_FILE} must not set \`signoff\`. Release commits come from the GitHub App, which GitHub signs and attributes on its own.`,
+    );
+  }
+}
+
+// Installation tokens are the only credential that is short-lived, scoped to
+// the repositories an App is installed on, and not tied to a person. The
+// workflow's own token is one too, but GitHub does not let what it pushes start
+// other workflows, so the release would never publish.
+// Messages name the kind of token, never any part of its value.
+const PERSONAL_TOKEN_PREFIXES = Object.freeze({
+  ghp_: "a classic personal access token",
+  github_pat_: "a fine-grained personal access token",
+  gho_: "an OAuth user token",
+  ghu_: "a GitHub App user token",
+});
+
+export function validateToken(token, workflowToken) {
+  const fix = "Mint a GitHub App installation token with actions/create-github-app-token and pass it as `token`.";
+  if (!isSet(token)) {
+    throw new InputError(`\`token\` is empty. ${fix}`);
+  }
+  for (const [prefix, kind] of Object.entries(PERSONAL_TOKEN_PREFIXES)) {
+    if (token.startsWith(prefix)) {
+      throw new InputError(`\`token\` is ${kind}, which acts as a person. ${fix}`);
+    }
+  }
+  if (isSet(workflowToken) && token === workflowToken) {
+    throw new InputError(`\`token\` is the workflow's own github.token, whose tags do not start other workflows. ${fix}`);
+  }
+  if (!token.startsWith("ghs_")) {
+    throw new InputError(`\`token\` is not a GitHub App installation token. ${fix}`);
   }
 }
 
@@ -153,10 +188,11 @@ export function readConfig(workspace) {
 
 export function main() {
   try {
+    validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
     const requireInitialVersion = getBooleanInput("require_initial_version");
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
     validateReleaseDefaults(config);
-    validateSignoff(config);
+    rejectSignoff(config);
     if (!requireInitialVersion) {
       info("`require-initial-version` is false, so `initial-version` is not checked.");
       return;
