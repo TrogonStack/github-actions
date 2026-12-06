@@ -155,7 +155,7 @@ override the required feature-bump behavior.
 Every package must set `initial-version`, or the configuration must set one at
 the top level, because without it release-please chooses the first version on
 its own. `require-initial-version: false` disables only this requirement.
-Checkout validation, the shared field policy and mandatory sign-off still
+Checkout validation, the shared field policy and the `signoff` ban still
 apply.
 
 ## Outputs
