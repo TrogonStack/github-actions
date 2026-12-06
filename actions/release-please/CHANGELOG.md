@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.3.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.2.0...release-please@v0.3.0) (2026-12-06)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release-please:** `signoff` in .github/release-please-config.json now fails the action, and `token` must be a GitHub App installation token other than github.token.
+
+### Features
+
+* **release-please:** Require a GitHub App token and reject signoff ([#48](https://github.com/TrogonStack/github-actions/issues/48)) ([a31caf2](https://github.com/TrogonStack/github-actions/commit/a31caf23e04040838cf04acbf360bcfc297c21cf))
+
 ## [0.2.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.1.0...release-please@v0.2.0) (2026-11-02)
 
 
