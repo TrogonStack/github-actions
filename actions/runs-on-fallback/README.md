@@ -63,7 +63,7 @@ reads an empty string.
 
 Listing self-hosted runners is not something the default `GITHUB_TOKEN` can do,
 so without a token of your own this always selects the fallback. Use a GitHub
-App installation token or a fine-grained personal access token with:
+App installation token with:
 
 - `repository` scope: repository permission Administration, read.
 - `organization` scope: organization permission Self-hosted runners, read.
