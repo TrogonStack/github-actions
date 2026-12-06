@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.1](https://github.com/TrogonStack/github-actions/compare/runs-on-fallback@v0.1.0...runs-on-fallback@v0.1.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **runs-on-fallback:** Accept only GitHub App installation tokens ([#50](https://github.com/TrogonStack/github-actions/issues/50)) ([c20b828](https://github.com/TrogonStack/github-actions/commit/c20b828f91b8ca040e3fdedc7f4e355b666fd945))
+
 ## [0.1.0](https://github.com/TrogonStack/github-actions/compare/runs-on-fallback@v0.0.1...runs-on-fallback@v0.1.0) (2026-11-16)
 
 
