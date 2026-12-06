@@ -13,7 +13,6 @@ const action = new URL("../../../actions/release-please/action.yml", import.meta
 test("upstream release execution loads the config response guard", () => {
   const releaseStep = fs.readFileSync(action, "utf8").split("- name: Release Please")[1];
   assert.match(releaseStep, /NODE_OPTIONS:.*--import.*runtime-guard\.mjs/);
-  assert.match(releaseStep, /INPUT_REQUIRE_INITIAL_VERSION:/);
 });
 
 const snapshot = JSON.stringify({
@@ -75,10 +74,9 @@ test("unrelated blobs, repositories, and API hosts pass through", async () => {
   }
 });
 
-test("preload policy always rejects signoff and supports initial-version opt-out", () => {
-  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "SHT Bot", "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }), /signoff/);
+test("preload policy always rejects signoff and a missing initial-version", () => {
+  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "SHT Bot", "bump-minor-pre-major": true, packages: { ".": {} } }) }), /signoff/);
   assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, packages: { ".": {} } }) }), /initial-version/);
-  assert.doesNotThrow(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, packages: { ".": {} } }), requireInitialVersion: false }));
 });
 
 test("Node preload guards fetch before the action entry point executes", () => {
@@ -90,7 +88,7 @@ test("Node preload guards fetch before the action entry point executes", () => {
     fs.writeFileSync(transport, `globalThis.fetch = async () => new Response(JSON.stringify({tree:[{path:".github/release-please-config.json",type:"blob",sha:"changed"}]}),{headers:{"content-type":"application/json"}});`);
     const guard = fileURLToPath(new URL("../../../actions/release-please/lib/runtime-guard.mjs", import.meta.url));
     const result = spawnSync(process.execPath, ["--import", transport, "--import", guard, "--input-type=module", "-e", `await fetch("${repo}git/trees/main?recursive=true")`], {
-      encoding: "utf8", env: { ...process.env, GITHUB_WORKSPACE: workspace, GITHUB_REPOSITORY: "example/repository", INPUT_REQUIRE_INITIAL_VERSION: "true" },
+      encoding: "utf8", env: { ...process.env, GITHUB_WORKSPACE: workspace, GITHUB_REPOSITORY: "example/repository" },
     });
     assert.notEqual(result.status, 0);
     assert.match(result.stderr, /configuration differs from the validated checkout/);

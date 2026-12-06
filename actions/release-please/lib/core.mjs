@@ -18,26 +18,6 @@ export function getInput(name, options = {}) {
   return options.trimWhitespace === false ? value : value.trim();
 }
 
-const TRUE_VALUES = ["true", "True", "TRUE"];
-const FALSE_VALUES = ["false", "False", "FALSE"];
-
-export function getBooleanInput(name, options = {}) {
-  const value = getInput(name, options);
-
-  if (TRUE_VALUES.includes(value)) {
-    return true;
-  }
-
-  if (FALSE_VALUES.includes(value)) {
-    return false;
-  }
-
-  throw new TypeError(
-    `Input does not meet YAML 1.2 "Core Schema" specification: ${name}\n` +
-      "Support boolean input list: `true | True | TRUE | false | False | FALSE`",
-  );
-}
-
 // Workflow commands end at a newline, so a message carrying one would close the
 // annotation and log the remainder as its own line.
 function escapeData(value) {

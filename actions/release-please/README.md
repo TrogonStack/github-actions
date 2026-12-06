@@ -154,9 +154,8 @@ override the required feature-bump behavior.
 
 Every package must set `initial-version`, or the configuration must set one at
 the top level, because without it release-please chooses the first version on
-its own. `require-initial-version: false` disables only this requirement.
-Checkout validation, the shared field policy and the `signoff` ban still
-apply.
+its own. There is no opt-out. Checkout validation, the shared field policy and
+the `signoff` ban apply alongside it.
 
 ## Outputs
 
@@ -174,6 +173,5 @@ monorepo that needs them should read the `paths_released` array instead.
 | Input | Default | Description |
 | --- | --- | --- |
 | `token` | required | GitHub App installation token that opens the release pull request and pushes the tag. |
-| `require-initial-version` | `true` | Requires an `initial-version` for every package. Disabling it does not bypass other configuration validation. |
 
 [release-please]: https://github.com/googleapis/release-please
