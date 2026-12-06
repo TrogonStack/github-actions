@@ -12,12 +12,12 @@ export function gitBlobSha(bytes) {
   return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
-export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "https://api.github.com", requireInitialVersion = true }) {
+export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "https://api.github.com" }) {
   const bytes = Buffer.from(snapshot);
   const config = JSON.parse(bytes.toString("utf8"));
   validateReleaseDefaults(config);
   rejectSignoff(config);
-  if (requireInitialVersion) validateInitialVersion(config);
+  validateInitialVersion(config);
   const sha = gitBlobSha(bytes);
   const base = new URL(apiUrl);
   const repoPath = `${base.pathname.replace(/\/$/, "")}/repos/${repository}/`;

@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { getBooleanInput, getInput, info, setFailed } from "./core.mjs";
+import { getInput, info, setFailed } from "./core.mjs";
 
 export const CONFIG_FILE = ".github/release-please-config.json";
 
@@ -189,15 +189,9 @@ export function readConfig(workspace) {
 export function main() {
   try {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
-    const requireInitialVersion = getBooleanInput("require_initial_version");
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
     validateReleaseDefaults(config);
     rejectSignoff(config);
-    if (!requireInitialVersion) {
-      info("`require-initial-version` is false, so `initial-version` is not checked.");
-      return;
-    }
-
     const logs = validateInitialVersion(config);
 
     for (const line of logs) {

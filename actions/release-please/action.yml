@@ -12,13 +12,6 @@ inputs:
       first acts as a person, and tags pushed with the second do not trigger
       the workflows that react to them.
     required: true
-  require-initial-version:
-    description: >-
-      Fail before releasing when a package in the configuration has no
-      `initial-version`, so a new package cannot ship a first version nobody
-      chose. Reads the configuration from the checkout.
-    required: false
-    default: "true"
 
 outputs:
   releases_created:
@@ -69,14 +62,12 @@ runs:
         INPUT_TOKEN: ${{ inputs.token }}
         # Only compared against, so a caller cannot pass the workflow's own token.
         WORKFLOW_TOKEN: ${{ github.token }}
-        INPUT_REQUIRE_INITIAL_VERSION: ${{ inputs.require-initial-version }}
       run: node "$GITHUB_ACTION_PATH/lib/main.mjs"
 
     - name: Release Please
       id: release-please
       env:
         NODE_OPTIONS: --import "${{ github.action_path }}/lib/runtime-guard.mjs"
-        INPUT_REQUIRE_INITIAL_VERSION: ${{ inputs.require-initial-version }}
       uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
       with:
         token: ${{ inputs.token }}

@@ -20,7 +20,7 @@ function config(overrides = {}) {
 const APP_TOKEN = `ghs_${"a".repeat(36)}`;
 const WORKFLOW_TOKEN = `ghs_${"w".repeat(36)}`;
 
-function run(t, contents, initial = "true", script = entry, tokens = {}) {
+function run(t, contents, script = entry, tokens = {}) {
   const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "release-please-cli-"));
   t.after(() => fs.rmSync(workspace, { recursive: true, force: true }));
   if (contents !== undefined) {
@@ -31,7 +31,6 @@ function run(t, contents, initial = "true", script = entry, tokens = {}) {
     env: {
       ...process.env,
       GITHUB_WORKSPACE: workspace,
-      INPUT_REQUIRE_INITIAL_VERSION: initial,
       INPUT_TOKEN: APP_TOKEN,
       WORKFLOW_TOKEN,
       ...tokens,
@@ -66,7 +65,7 @@ test("CLI accepts only a GitHub App installation token other than github.token",
     ["", /empty/],
   ];
   for (const [token, pattern] of cases) {
-    const result = run(t, config(), "true", entry, { INPUT_TOKEN: token });
+    const result = run(t, config(), entry, { INPUT_TOKEN: token });
     rejected(result, pattern);
     if (token) assert.ok(!result.stdout.includes(token), "the token must never be printed");
   }
@@ -84,11 +83,12 @@ test("CLI rejects forbidden root and package policy flags", (t) => {
   }
 });
 
-test("disabling initial-version validation preserves policy, signoff, and token validation", (t) => {
-  rejected(run(t, config({ signoff: "SHT Bot" }), "false"), /signoff/);
-  rejected(run(t, config(), "false", entry, { INPUT_TOKEN: `ghp_${"p".repeat(36)}` }), /personal access token/);
-  rejected(run(t, config({ draft: true }), "false"), /draft/);
-  rejected(run(t, undefined, "false"), /Check the repository out/);
+test("CLI requires the configuration in the checkout", (t) => {
+  rejected(run(t, undefined), /Check the repository out/);
+});
+
+test("CLI has no way to skip initial-version validation", (t) => {
+  rejected(run(t, { "bump-minor-pre-major": true, packages: { ".": {} } }), /initial-version/);
 });
 
 test("CLI rejects malformed package options even with root defaults", (t) => {
@@ -102,16 +102,6 @@ test("CLI accepts native defaults and package release-type variation", (t) => {
   const result = run(t, config({ "bump-minor-pre-major": true, "include-component-in-tag": false, "include-v-in-tag": true, "tag-separator": "-", "separate-pull-requests": false, packages }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /starts at 0\.0\.1/);
-});
-
-test("initial-version opt-out accepts missing initial versions when mandatory guards pass", (t) => {
-  const result = run(t, { "bump-minor-pre-major": true, packages: { ".": {} } }, "false");
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  assert.match(result.stdout, /not checked/);
-});
-
-test("CLI preserves invalid input errors", (t) => {
-  rejected(run(t, config(), "yes"), /Input does not meet YAML 1\.2/);
 });
 
 test("CLI escapes policy errors containing workflow-command characters", (t) => {
@@ -136,7 +126,7 @@ test("the shipped action validates configuration from a separate installation", 
   const installation = fs.mkdtempSync(path.join(os.tmpdir(), "release-please-action-"));
   t.after(() => fs.rmSync(installation, { recursive: true, force: true }));
   fs.cpSync(path.resolve(import.meta.dirname, "../../../actions/release-please"), installation, { recursive: true });
-  const result = run(t, config(), "true", path.join(installation, "lib/main.mjs"));
+  const result = run(t, config(), path.join(installation, "lib/main.mjs"));
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
@@ -144,7 +134,7 @@ test("CLI rejects effective always-bump-patch versioning", (t) => {
   rejected(run(t, config({ versioning: "always-bump-patch" })), /versioning.*always-bump-patch/);
   rejected(run(t, config({ packages: { ".": { versioning: "always-bump-patch" } } })), /versioning.*always-bump-patch/);
   rejected(run(t, config({ versioning: "always-bump-patch", packages: { compliant: { versioning: "default" }, inherited: {} } })), /Package 'inherited'/);
-  rejected(run(t, config({ versioning: "always-bump-patch" }), "false"), /versioning.*always-bump-patch/);
+  rejected(run(t, config({ versioning: "always-bump-patch" })), /versioning.*always-bump-patch/);
 });
 
 test("CLI accepts explicit compliant versioning overrides and other strategies", (t) => {
