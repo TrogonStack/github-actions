@@ -5,7 +5,7 @@ import {
   InputError,
   validateInitialVersion,
   validateReleaseDefaults,
-  validateSignoff,
+  rejectSignoff,
 } from "./index.mjs";
 
 export function gitBlobSha(bytes) {
@@ -16,7 +16,7 @@ export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "
   const bytes = Buffer.from(snapshot);
   const config = JSON.parse(bytes.toString("utf8"));
   validateReleaseDefaults(config);
-  validateSignoff(config);
+  rejectSignoff(config);
   if (requireInitialVersion) validateInitialVersion(config);
   const sha = gitBlobSha(bytes);
   const base = new URL(apiUrl);

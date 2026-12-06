@@ -53,9 +53,16 @@ jobs:
           token: ${{ steps.releaser.outputs.token }}
 ```
 
-The token must come from the TrogonStack Releaser GitHub App rather than
-`github.token`, because a tag pushed with `github.token` does not trigger the
-workflows that react to a release. The `github-app-releaser` environment and
+The token must be a GitHub App installation token from the TrogonStack Releaser
+GitHub App. The action fails before releasing when it gets anything else:
+
+- A personal access token, OAuth token, or GitHub App user token acts as a
+  person, so releases would depend on one account and be attributed to it.
+- `github.token` is an installation token too, but a tag pushed with it does
+  not trigger the workflows that react to a release.
+
+Commits made with the App token are attributed to the App and signed by GitHub,
+so release commits need no `Signed-off-by` trailer. The `github-app-releaser` environment and
 its `RELEASER_*` variables are managed per repository in Terraform.
 
 ## Configuration
@@ -97,8 +104,7 @@ tag formatting, changelog sections and plugins to the repository:
   "plugins": [{ "type": "sentence-case" }],
   "draft": false,
   "draft-pull-request": false,
-  "prerelease": false,
-  "signoff": "SHT Bot <61149376+sht-bot@users.noreply.github.com>"
+  "prerelease": false
 }
 ```
 
@@ -136,8 +142,9 @@ when the top-level value differs. Omitted settings use release-please's native
 defaults: `false` for every setting above except `include-v-in-tag`, which
 defaults to `true`. Because `bump-minor-pre-major` defaults to `false`, it must
 be set explicitly.
-Explicit values must be booleans; `null` and strings are rejected. A top-level,
-nonempty `signoff` is required.
+Explicit values must be booleans; `null` and strings are rejected. `signoff`
+must not be set, because the GitHub App already signs and attributes release
+commits.
 
 Other boolean settings are checked for their types, without forcing a shared
 value. Settings such as tag formatting, `release-type`
@@ -166,7 +173,7 @@ monorepo that needs them should read the `paths_released` array instead.
 
 | Input | Default | Description |
 | --- | --- | --- |
-| `token` | required | Opens the release pull request and pushes the tag. |
+| `token` | required | GitHub App installation token that opens the release pull request and pushes the tag. |
 | `require-initial-version` | `true` | Requires an `initial-version` for every package. Disabling it does not bypass other configuration validation. |
 
 [release-please]: https://github.com/googleapis/release-please

@@ -7,9 +7,10 @@ author: TrogonStack
 inputs:
   token:
     description: >-
-      Token used to open the release pull request and push the tag. A
-      TrogonStack Releaser GitHub App token rather than github.token, so the
-      tag it produces triggers the workflows that react to it.
+      GitHub App installation token used to open the release pull request and
+      push the tag. Personal access tokens and github.token are rejected: the
+      first acts as a person, and tags pushed with the second do not trigger
+      the workflows that react to them.
     required: true
   require-initial-version:
     description: >-
@@ -65,6 +66,9 @@ runs:
     - name: Validate configuration
       shell: bash
       env:
+        INPUT_TOKEN: ${{ inputs.token }}
+        # Only compared against, so a caller cannot pass the workflow's own token.
+        WORKFLOW_TOKEN: ${{ github.token }}
         INPUT_REQUIRE_INITIAL_VERSION: ${{ inputs.require-initial-version }}
       run: node "$GITHUB_ACTION_PATH/lib/main.mjs"
 
