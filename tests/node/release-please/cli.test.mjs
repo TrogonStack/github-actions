@@ -11,7 +11,8 @@ function config(overrides = {}) {
   return {
     "initial-version": "0.0.1",
     "bump-minor-pre-major": true,
-    packages: { ".": {} },
+    "tag-separator": "@",
+    packages: { ".": { component: "root" } },
     ...overrides,
   };
 }
@@ -75,11 +76,11 @@ test("CLI accepts only a GitHub App installation token other than github.token",
 test("CLI rejects forbidden root and package policy flags", (t) => {
   for (const flag of ["bump-patch-for-minor-pre-major", "draft", "draft-pull-request", "prerelease"]) {
     rejected(run(t, config({ [flag]: true })), new RegExp(flag));
-    rejected(run(t, config({ packages: { ".": { [flag]: true } } })), new RegExp(flag));
+    rejected(run(t, config({ packages: { ".": { component: "root", [flag]: true } } })), new RegExp(flag));
   }
   for (const flag of ["bump-minor-pre-major", "include-v-in-tag"]) {
     rejected(run(t, config({ [flag]: false })), new RegExp(flag));
-    rejected(run(t, config({ packages: { ".": { [flag]: false } } })), new RegExp(flag));
+    rejected(run(t, config({ packages: { ".": { component: "root", [flag]: false } } })), new RegExp(flag));
   }
 });
 
@@ -88,7 +89,7 @@ test("CLI requires the configuration in the checkout", (t) => {
 });
 
 test("CLI has no way to skip initial-version validation", (t) => {
-  rejected(run(t, { "bump-minor-pre-major": true, packages: { ".": {} } }), /initial-version/);
+  rejected(run(t, { "bump-minor-pre-major": true, "tag-separator": "@", packages: { ".": { component: "root" } } }), /initial-version/);
 });
 
 test("CLI rejects malformed package options even with root defaults", (t) => {
@@ -98,8 +99,8 @@ test("CLI rejects malformed package options even with root defaults", (t) => {
 });
 
 test("CLI accepts native defaults and package release-type variation", (t) => {
-  const packages = Object.fromEntries(["simple", "rust", "node", "python", "go", "elixir"].map((type) => [type, { "release-type": type }]));
-  const result = run(t, config({ "bump-minor-pre-major": true, "include-component-in-tag": false, "include-v-in-tag": true, "tag-separator": "-", "separate-pull-requests": false, packages }));
+  const packages = Object.fromEntries(["simple", "rust", "node", "python", "go", "elixir"].map((type) => [type, { "release-type": type, component: type, ...(type === "go" && { "tag-separator": "/" }) }]));
+  const result = run(t, config({ "bump-minor-pre-major": true, "include-v-in-tag": true, "separate-pull-requests": false, packages }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
   assert.match(result.stdout, /starts at 0\.0\.1/);
 });
@@ -118,7 +119,7 @@ test("CLI rejects malformed policy booleans in root and packages", (t) => {
 });
 
 test("CLI accepts a compliant package override of a root setting", (t) => {
-  const result = run(t, config({ draft: true, packages: { ".": { draft: false } } }));
+  const result = run(t, config({ draft: true, packages: { ".": { component: "root", draft: false } } }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
 });
 
@@ -139,7 +140,7 @@ test("CLI rejects effective always-bump-patch versioning", (t) => {
 
 test("CLI accepts explicit compliant versioning overrides and other strategies", (t) => {
   for (const versioning of ["default", "always-bump-minor", "always-bump-major", "service-pack", "prerelease"]) {
-    const result = run(t, config({ versioning: "always-bump-patch", packages: { ".": { versioning } } }));
+    const result = run(t, config({ versioning: "always-bump-patch", packages: { ".": { component: "root", versioning } } }));
     assert.equal(result.status, 0, result.stdout + result.stderr);
   }
 });
@@ -147,7 +148,7 @@ test("CLI accepts explicit compliant versioning overrides and other strategies",
 test("CLI rejects invalid versioning types rather than masking inherited patch policy", (t) => {
   for (const versioning of [null, false, 1, [], {}]) {
     rejected(run(t, config({ versioning, packages: { ".": { versioning: "default" } } })), /versioning.*string/);
-    rejected(run(t, config({ versioning: "always-bump-patch", packages: { ".": { versioning } } })), /versioning.*string/);
+    rejected(run(t, config({ versioning: "always-bump-patch", packages: { ".": { component: "root", versioning } } })), /versioning.*string/);
   }
 });
 
@@ -168,6 +169,63 @@ test("CLI accepts the shared labels, set or omitted", (t) => {
 });
 
 test("CLI ignores a package-level label, which release-please drops", (t) => {
-  const result = run(t, config({ packages: { ".": { label: "other" } } }));
+  const result = run(t, config({ packages: { ".": { component: "root", label: "other" } } }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+function resolved(t, packages, top = {}) {
+  return run(t, config({ packages, ...top }));
+}
+
+test("CLI rejects a package without an explicit component", (t) => {
+  for (const options of [{}, { component: "" }, { component: "  " }, { component: null }]) {
+    rejected(resolved(t, { "actions/a": options }), /Package 'actions\/a'.*"component": "<component>"/);
+  }
+});
+
+test("CLI rejects tags outside <component>@v<version> and says what to add", (t) => {
+  rejected(resolved(t, { a: { component: "a", "tag-separator": "-" } }), /Package 'a'.*tag-separator: "-".*Add "tag-separator": "@"/);
+  rejected(resolved(t, { a: { component: "a" } }, { "tag-separator": undefined }), /Add "tag-separator": "@"/);
+  rejected(resolved(t, { a: { component: "a", "include-component-in-tag": false } }), /Add "include-component-in-tag": true/);
+  rejected(resolved(t, { a: { component: "a" } }, { "include-component-in-tag": false }), /Add "include-component-in-tag": true/);
+});
+
+test("CLI reports every offending package", (t) => {
+  const result = resolved(t, { a: {}, b: { component: "b", "tag-separator": "/" }, c: { component: "c" } });
+  rejected(result, /Package 'a'.*Package 'b'/);
+  assert.doesNotMatch(result.stdout, /Package 'c'/);
+});
+
+test("CLI accepts a package overriding a non-compliant top level", (t) => {
+  const result = resolved(t, { a: { component: "a", "tag-separator": "@" } }, { "tag-separator": "-" });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test("CLI tags a root Go module v<version> and a nested one <path>/v<version>", (t) => {
+  const ok = resolved(t, { ".": { "release-type": "go", "include-component-in-tag": false } });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  const nested = resolved(t, { "pkg/api": { "release-type": "go", component: "pkg/api", "tag-separator": "/" } });
+  assert.equal(nested.status, 0, nested.stdout + nested.stderr);
+  rejected(resolved(t, { ".": { "release-type": "go" } }), /Go module Package '\.'.*`v<version>`.*Add "include-component-in-tag": false/);
+  rejected(resolved(t, { "pkg/api": { "release-type": "go", component: "api", "tag-separator": "/" } }), /`pkg\/api\/v<version>`.*Add "component": "pkg\/api"/);
+  rejected(resolved(t, { "pkg/api": { "release-type": "go", component: "pkg/api" } }), /Add "tag-separator": "\/"/);
+  rejected(resolved(t, { "pkg/api": { "release-type": "go", component: "pkg/api", "tag-separator": "/", "include-v-in-tag": false } }), /include-v-in-tag/);
+});
+
+test("CLI takes the Go exception from the top-level release-type unless the package overrides it", (t) => {
+  const go = { "release-type": "go", "include-component-in-tag": false };
+  assert.equal(resolved(t, { ".": {} }, go).status, 0);
+  rejected(resolved(t, { ".": { "release-type": "simple" } }, go), /<component>@v<version>/);
+});
+
+test("CLI drops a Go major-version directory from the tag prefix", (t) => {
+  const root = { "release-type": "go", "include-component-in-tag": false };
+  const sub = (component) => ({ "release-type": "go", component, "tag-separator": "/" });
+  assert.equal(resolved(t, { v2: root }).status, 0);
+  assert.equal(resolved(t, { "sub/v2": sub("sub") }).status, 0);
+  assert.equal(resolved(t, { "sub/v10": sub("sub") }).status, 0);
+  rejected(resolved(t, { v2: sub("v2") }), /Package 'v2'.*`v<version>`/);
+  rejected(resolved(t, { "sub/v2": sub("sub/v2") }), /`sub\/v<version>`.*Add "component": "sub"/);
+  rejected(resolved(t, { "sub/v1": sub("sub") }), /`sub\/v1\/v<version>`.*"component": "sub\/v1"/);
+  rejected(resolved(t, { subv2: sub("sub") }), /`subv2\/v<version>`.*"component": "subv2"/);
 });

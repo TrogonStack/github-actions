@@ -130,6 +130,74 @@ export function validateReleaseDefaults(config) {
   }
 }
 
+// Tags are `<component>@v<version>` everywhere, so a tag names the component it
+// releases without a repository-specific convention. Go modules are the one
+// exception, because `go get` resolves a version from the tag itself: the module
+// at the root is tagged `v<version>` and one in a subdirectory `<path>/v<version>`.
+// Go drops a trailing major version directory (`v2` and up) from that prefix, so
+// the module in `sub/v2` is tagged `sub/v2.0.0` and the one in `v2` is `v2.0.0`.
+// Release-please's own defaults apply to anything left unset, and a package value
+// replaces a top-level one.
+const SHARED_TAG = Object.freeze({ "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "@" });
+const RELEASE_PLEASE_TAG_DEFAULTS = Object.freeze({ "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "-" });
+
+function goTagPrefix(name) {
+  const segments = name.split("/");
+  if (/^v([2-9][0-9]*|[1-9][0-9]+)$/.test(segments[segments.length - 1])) {
+    segments.pop();
+  }
+  const prefix = segments.join("/");
+  return prefix === "" ? "." : prefix;
+}
+
+export function validateTagFormat(config) {
+  const problems = [];
+  for (const [name, options] of packageOptions(config)) {
+    const resolve = (key) =>
+      Object.hasOwn(options, key) ? options[key] : Object.hasOwn(config, key) ? config[key] : RELEASE_PLEASE_TAG_DEFAULTS[key];
+    const releaseType = Object.hasOwn(options, "release-type") ? options["release-type"] : config["release-type"];
+    const resolved = {
+      "include-component-in-tag": resolve("include-component-in-tag"),
+      "include-v-in-tag": resolve("include-v-in-tag"),
+      "tag-separator": resolve("tag-separator"),
+      component: Object.hasOwn(options, "component") ? options.component : undefined,
+    };
+
+    let expected;
+    let format;
+    const prefix = releaseType === "go" ? goTagPrefix(name) : undefined;
+    if (releaseType === "go" && prefix === ".") {
+      expected = { "include-component-in-tag": false, "include-v-in-tag": true };
+      format = "`v<version>`";
+    } else if (releaseType === "go") {
+      expected = { "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "/", component: prefix };
+      format = `\`${prefix}/v<version>\``;
+    } else {
+      expected = { ...SHARED_TAG, component: isSet(resolved.component) ? resolved.component : "<component>" };
+      format = "`<component>@v<version>`";
+    }
+
+    // Outside Go any non-empty component is acceptable, so only its absence is wrong.
+    const wrong = Object.entries(expected).filter(([key, value]) =>
+      key === "component" && releaseType !== "go" ? !isSet(resolved.component) : resolved[key] !== value,
+    );
+    if (wrong.length === 0) {
+      continue;
+    }
+    const shown = (value) => (value === undefined ? "unset" : JSON.stringify(value));
+    const current = Object.keys(expected).map((key) => `${key}: ${shown(resolved[key])}`).join(", ");
+    const add = wrong.map(([key, value]) => `"${key}": ${JSON.stringify(value)}`).join(", ");
+    const kind = releaseType === "go" ? "Go module " : "";
+    problems.push(
+      `${kind}Package '${name}' in ${CONFIG_FILE} must tag releases as ${format} but resolves to ${current}. Add ${add} to the package.`,
+    );
+  }
+
+  if (problems.length > 0) {
+    throw new InputError(`Release tags must follow the shared format. ${problems.join(" ")}`);
+  }
+}
+
 // Release commits come from a GitHub App, which GitHub signs and attributes on
 // its own. A `Signed-off-by` trailer would name an account that did not write
 // the commit, and a bot cannot make the DCO attestation a sign-off stands for.
@@ -213,6 +281,7 @@ export function main() {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
     validateReleaseDefaults(config);
+    validateTagFormat(config);
     rejectSignoff(config);
     validateLabels(config);
     const logs = validateInitialVersion(config);
