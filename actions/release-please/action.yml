@@ -12,6 +12,14 @@ inputs:
       first acts as a person, and tags pushed with the second do not trigger
       the workflows that react to them.
     required: true
+  legacy-v-tag:
+    description: >-
+      Keep a bare `v<version>` tag for a repository whose consumers already
+      resolve releases by it, such as `uses: owner/repo@v1`. Only allowed when
+      the repository has a single package. Every other package must follow the
+      shared tag format.
+    required: false
+    default: "false"
 
 outputs:
   releases_created:
@@ -62,12 +70,14 @@ runs:
         INPUT_TOKEN: ${{ inputs.token }}
         # Only compared against, so a caller cannot pass the workflow's own token.
         WORKFLOW_TOKEN: ${{ github.token }}
+        INPUT_LEGACY-V-TAG: ${{ inputs.legacy-v-tag }}
       run: node "$GITHUB_ACTION_PATH/lib/main.mjs"
 
     - name: Release Please
       id: release-please
       env:
         NODE_OPTIONS: --import "${{ github.action_path }}/lib/runtime-guard.mjs"
+        INPUT_LEGACY-V-TAG: ${{ inputs.legacy-v-tag }}
       uses: googleapis/release-please-action@45996ed1f6d02564a971a2fa1b5860e934307cf7 # v5.0.0
       with:
         token: ${{ inputs.token }}

@@ -150,9 +150,27 @@ function goTagPrefix(name) {
   return prefix === "" ? "." : prefix;
 }
 
-export function validateTagFormat(config) {
+// The `legacy-v-tag` input is a string from the runner, so anything but an
+// explicit boolean is a mistake rather than a silent "false".
+export function parseLegacyVTag(value) {
+  const text = (value ?? "").trim().toLowerCase();
+  if (text === "" || text === "false") return false;
+  if (text === "true") return true;
+  throw new InputError(`\`legacy-v-tag\` must be "true" or "false", got ${JSON.stringify(value)}.`);
+}
+
+// `legacyVTag` lets a package keep a bare `v<version>` tag for consumers that
+// already resolve releases by it. Two packages would collide on that tag, so it
+// is only allowed in a repository with a single package.
+export function validateTagFormat(config, { legacyVTag = false } = {}) {
+  const entries = packageOptions(config);
+  if (legacyVTag && entries.length > 1) {
+    throw new InputError(
+      `\`legacy-v-tag\` is only allowed when ${CONFIG_FILE} has a single package, because bare \`v<version>\` tags from two packages collide. It has ${entries.length}.`,
+    );
+  }
   const problems = [];
-  for (const [name, options] of packageOptions(config)) {
+  for (const [name, options] of entries) {
     const resolve = (key) =>
       Object.hasOwn(options, key) ? options[key] : Object.hasOwn(config, key) ? config[key] : RELEASE_PLEASE_TAG_DEFAULTS[key];
     const releaseType = Object.hasOwn(options, "release-type") ? options["release-type"] : config["release-type"];
@@ -162,6 +180,15 @@ export function validateTagFormat(config) {
       "tag-separator": resolve("tag-separator"),
       component: Object.hasOwn(options, "component") ? options.component : undefined,
     };
+
+    if (
+      legacyVTag &&
+      releaseType !== "go" &&
+      resolved["include-component-in-tag"] === false &&
+      resolved["include-v-in-tag"] === true
+    ) {
+      continue;
+    }
 
     let expected;
     let format;
@@ -281,7 +308,7 @@ export function main() {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
     validateReleaseDefaults(config);
-    validateTagFormat(config);
+    validateTagFormat(config, { legacyVTag: parseLegacyVTag(getInput("legacy-v-tag")) });
     rejectSignoff(config);
     validateLabels(config);
     const logs = validateInitialVersion(config);

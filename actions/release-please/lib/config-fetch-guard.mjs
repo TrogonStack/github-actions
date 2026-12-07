@@ -15,11 +15,11 @@ export function gitBlobSha(bytes) {
   return createHash("sha1").update(`blob ${bytes.length}\0`).update(bytes).digest("hex");
 }
 
-export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "https://api.github.com" }) {
+export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "https://api.github.com", legacyVTag = false }) {
   const bytes = Buffer.from(snapshot);
   const config = JSON.parse(bytes.toString("utf8"));
   validateReleaseDefaults(config);
-  validateTagFormat(config);
+  validateTagFormat(config, { legacyVTag });
   rejectSignoff(config);
   validateLabels(config);
   validateInitialVersion(config);

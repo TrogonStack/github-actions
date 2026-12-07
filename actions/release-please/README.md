@@ -176,6 +176,22 @@ version from the tag:
 The action reports every package that does not match, with what it resolves to
 and the settings to add.
 
+#### Legacy `v<version>` tag
+
+A repository whose consumers already resolve releases by a bare `v<version>`
+tag would break if the tag changed shape. Examples are a GitHub Action used as
+`uses: owner/repo@v1`, or an install script or Homebrew formula that builds
+URLs from `v<version>`. It can keep that tag by setting the `legacy-v-tag`
+input to `true` (default `false`), as set out in the
+[Release tag format ADR][tag-adr] (see also the [ADR directory][tag-adr-dir]).
+
+- With the input on, a package resolving to `include-component-in-tag: false`
+  and `include-v-in-tag: true` is accepted and tagged `v<version>`.
+- Any other package must still match the standard or Go rules above, and a Go
+  module in a subdirectory keeps its `<path>/v<version>` tag.
+- The input is rejected when the configuration has more than one package,
+  because bare tags from two packages collide.
+
 Other boolean settings are checked for their types, without forcing a shared
 value. Settings such as `release-type`
 and plugins remain repository-specific. `versioning` must be a string when
@@ -220,3 +236,4 @@ monorepo that needs them should read the `paths_released` array instead.
 
 [release-please]: https://github.com/googleapis/release-please
 [tag-adr]: https://github.com/straw-hat-team/adr/blob/main/src/adrs/6193134117/README.md
+[tag-adr-dir]: https://github.com/straw-hat-team/adr/tree/main/src/adrs/6193134117

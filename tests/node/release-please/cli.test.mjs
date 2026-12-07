@@ -229,3 +229,29 @@ test("CLI drops a Go major-version directory from the tag prefix", (t) => {
   rejected(resolved(t, { "sub/v1": sub("sub") }), /`sub\/v1\/v<version>`.*"component": "sub\/v1"/);
   rejected(resolved(t, { subv2: sub("sub") }), /`subv2\/v<version>`.*"component": "subv2"/);
 });
+
+const legacy = (t, packages, value = "true", top = {}) =>
+  run(t, config({ packages, ...top }), entry, { "INPUT_LEGACY-V-TAG": value });
+const bare = { component: "a", "include-component-in-tag": false };
+
+test("CLI accepts a bare v<version> tag only with legacy-v-tag", (t) => {
+  const ok = legacy(t, { a: bare });
+  assert.equal(ok.status, 0, ok.stdout + ok.stderr);
+  assert.equal(legacy(t, { a: bare }, "").status, 1);
+  rejected(legacy(t, { a: bare }, "false"), /Add "include-component-in-tag": true/);
+});
+
+test("CLI rejects legacy-v-tag with more than one package", (t) => {
+  rejected(legacy(t, { a: bare, b: { ...bare, component: "b" } }), /single package.*It has 2/);
+});
+
+test("CLI still accepts the standard format with legacy-v-tag on", (t) => {
+  const result = legacy(t, { a: { component: "a" } });
+  assert.equal(result.status, 0, result.stdout + result.stderr);
+});
+
+test("CLI still rejects other violations and bad values with legacy-v-tag on", (t) => {
+  rejected(legacy(t, { a: { ...bare, "include-v-in-tag": false } }), /include-v-in-tag/);
+  rejected(legacy(t, { a: { component: "a", "tag-separator": "-" } }), /Add "tag-separator": "@"/);
+  rejected(legacy(t, { a: bare }, "yes"), /`legacy-v-tag` must be "true" or "false"/);
+});

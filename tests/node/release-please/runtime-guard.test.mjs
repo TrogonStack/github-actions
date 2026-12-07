@@ -135,3 +135,14 @@ test("Node preload guards fetch before the action entry point executes", () => {
 test("Git blob identity uses the native Git object header", () => {
   assert.equal(gitBlobSha(Buffer.from("hello\n")), "ce013625030ba8dba906f756967f9e9ca394464a");
 });
+
+test("the guard applies legacyVTag to the validated snapshot", () => {
+  const legacy = Buffer.from(JSON.stringify({
+    "initial-version": "0.0.1",
+    "bump-minor-pre-major": true,
+    packages: { ".": { component: "a", "include-component-in-tag": false, "tag-separator": "@" } },
+  }));
+  const make = (legacyVTag) => () => createConfigFetchGuard(async () => jsonResponse({}), { snapshot: legacy, repository: "example/repository", legacyVTag });
+  make(true)();
+  assert.throws(make(false), /include-component-in-tag/);
+});
