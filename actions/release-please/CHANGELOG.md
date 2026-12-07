@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.4.0...release-please@v0.5.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release-please:** reject release tags outside the shared format ([#58](https://github.com/TrogonStack/github-actions/issues/58))
+
+### Features
+
+* **release-please:** Allow a legacy v&lt;version&gt; tag by explicit opt-in ([#60](https://github.com/TrogonStack/github-actions/issues/60)) ([704a521](https://github.com/TrogonStack/github-actions/commit/704a521cd91ebc6643a20de03c76f4b72e2e4c2b))
+* **release-please:** Reject release tags outside the shared format ([#58](https://github.com/TrogonStack/github-actions/issues/58)) ([e44cf47](https://github.com/TrogonStack/github-actions/commit/e44cf47188dda775e1e4d42ce2dee357424f1cef))
+
 ## [0.4.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.3.0...release-please@v0.4.0) (2026-12-07)
 
 
