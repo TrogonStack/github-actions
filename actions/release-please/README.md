@@ -101,12 +101,17 @@ tag formatting, changelog sections and plugins to the repository:
   "packages": {
     ".": { "component": "your-component", "initial-version": "0.0.1" }
   },
+  "label": "release:pending",
+  "release-label": "release:tagged",
   "plugins": [{ "type": "sentence-case" }],
   "draft": false,
   "draft-pull-request": false,
   "prerelease": false
 }
 ```
+
+`label` and `release-label` are optional, because the action supplies them.
+They are shown so the file says what release-please will use.
 
 The matching manifest starts every package at the sentinel:
 
@@ -151,6 +156,24 @@ value. Settings such as tag formatting, `release-type`
 and plugins remain repository-specific. `versioning` must be a string when
 provided, and its effective value must not be `always-bump-patch`, which would
 override the required feature-bump behavior.
+
+Release pull requests are labeled `release:pending` while they wait and
+`release:tagged` once released. `label` and `release-label` may be left out, and
+the action then gives release-please those values in the configuration it
+reads. When set, each must be exactly that string: a different value, or a
+comma-separated list, is rejected. Release-please ignores both settings inside
+`packages`, so they are not checked there. The labels must exist in the
+repository, which Terraform manages.
+
+Before releasing, the action relabels release pull requests that still carry
+the older `autorelease: pending` label with `release:pending`, because that is
+how release-please finds an open release pull request, or a merged one it has
+not tagged yet. It only touches open or merged pull requests from a
+`release-please--` branch in the same repository, adds the new label before
+removing the old one, and does nothing once none are left. Past releases keep
+`autorelease: tagged`, because release-please applies `release-label` after
+tagging and never searches for it. This needs the `permission-issues: write`
+the starter workflow already requests.
 
 Every package must set `initial-version`, or the configuration must set one at
 the top level, because without it release-please chooses the first version on

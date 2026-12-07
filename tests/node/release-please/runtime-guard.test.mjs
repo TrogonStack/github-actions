@@ -61,6 +61,40 @@ test("config blob bytes must match even if response claims expected SHA", async 
   await assert.rejects(makeGuard({ encoding: "base64", content: Buffer.from("{}").toString("base64") })(repo + "git/blobs/" + sha), /configuration differs/);
 });
 
+const injectedConfig = { ...JSON.parse(snapshot), label: "release:pending", "release-label": "release:tagged" };
+const decode = (data) => JSON.parse(Buffer.from(data.content, "base64").toString("utf8"));
+
+test("blob content handed to release-please carries the shared labels", async () => {
+  const sha = gitBlobSha(Buffer.from(snapshot));
+  const response = await makeGuard({ sha, encoding: "base64", size: snapshot.length, content: Buffer.from(snapshot).toString("base64") })(repo + "git/blobs/" + sha);
+  const data = await response.json();
+  assert.deepEqual(decode(data), injectedConfig);
+  assert.equal(data.size, Buffer.from(JSON.stringify(injectedConfig, null, 2) + "\n").length);
+  assert.equal(data.sha, sha);
+  assert.equal(response.headers.get("content-length"), null);
+});
+
+test("Contents transport content carries the shared labels", async () => {
+  const response = await makeGuard({ encoding: "base64", content: Buffer.from(snapshot).toString("base64") })(repo + "contents/.github/release-please-config.json?ref=main");
+  assert.deepEqual(decode(await response.json()), injectedConfig);
+});
+
+test("explicit shared labels are kept and a wrong value fails the preload", async () => {
+  const explicit = JSON.stringify({ ...JSON.parse(snapshot), label: "release:pending", "release-label": "release:tagged" });
+  const sha = gitBlobSha(Buffer.from(explicit));
+  const response = await makeGuard({ encoding: "base64", content: Buffer.from(explicit).toString("base64") }, { snapshot: explicit })(repo + "git/blobs/" + sha);
+  assert.deepEqual(decode(await response.json()), injectedConfig);
+  for (const key of ["label", "release-label"]) {
+    assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ ...JSON.parse(snapshot), [key]: "autorelease: pending" }) }), /must not set/);
+  }
+});
+
+test("a mismatched config is rejected before any rewrite", async () => {
+  const sha = gitBlobSha(Buffer.from(snapshot));
+  const withLabels = Buffer.from(JSON.stringify(injectedConfig, null, 2) + "\n").toString("base64");
+  await assert.rejects(makeGuard({ encoding: "base64", content: withLabels })(repo + "git/blobs/" + sha), /configuration differs/);
+});
+
 test("Contents transport validates the decoded bytes and preserves the response", async () => {
   const response = await makeGuard({ encoding: "base64", content: Buffer.from(snapshot).toString("base64") })(repo + "contents/.github/release-please-config.json?ref=main");
   assert.equal((await response.json()).encoding, "base64");

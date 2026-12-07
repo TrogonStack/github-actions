@@ -2,6 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { getInput, info, setFailed } from "./core.mjs";
+import { migrateLegacyLabels, RELEASE_LABELS } from "./migrate-labels.mjs";
+
+export { RELEASE_LABELS };
 
 export const CONFIG_FILE = ".github/release-please-config.json";
 
@@ -137,6 +140,21 @@ export function rejectSignoff(config) {
   }
 }
 
+// Release-please takes a comma-separated list, so only the exact expected
+// string is accepted: anything else would add or replace labels. Only the top
+// level is read by release-please 17 (a package-level `label` is parsed and
+// then dropped when package settings merge), so packages are not checked.
+export function validateLabels(config) {
+  if (!isPlainObject(config)) {
+    throw new InputError(`${CONFIG_FILE} must be a JSON object.`);
+  }
+  for (const [key, expected] of Object.entries(RELEASE_LABELS)) {
+    if (Object.hasOwn(config, key) && config[key] !== expected) {
+      throw new InputError(`${CONFIG_FILE} must not set \`${key}\` to anything but "${expected}", or leave it out. The action sets it for every repository.`);
+    }
+  }
+}
+
 // Installation tokens are the only credential that is short-lived, scoped to
 // the repositories an App is installed on, and not tied to a person. The
 // workflow's own token is one too, but GitHub does not let what it pushes start
@@ -186,17 +204,33 @@ export function readConfig(workspace) {
   }
 }
 
-export function main() {
+export async function main() {
   try {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
     validateReleaseDefaults(config);
     rejectSignoff(config);
+    validateLabels(config);
     const logs = validateInitialVersion(config);
 
     for (const line of logs) {
       info(line);
     }
+
+    let migrated;
+    try {
+      migrated = await migrateLegacyLabels({
+        token: getInput("token"),
+        repository: process.env.GITHUB_REPOSITORY,
+        apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
+      });
+    } catch (thrown) {
+      // Reported as an annotation like any other failure of this step. The
+      // message names the request and status, never the token.
+      setFailed(`Could not relabel legacy release pull requests: ${thrown.message}`);
+      return;
+    }
+    info(`Relabeled ${migrated} pending release pull request(s) from the legacy autorelease label.`);
   } catch (thrown) {
     if (thrown instanceof InputError || thrown instanceof TypeError) {
       setFailed(thrown.message);
