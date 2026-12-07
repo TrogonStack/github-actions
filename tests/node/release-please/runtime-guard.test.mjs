@@ -18,7 +18,8 @@ test("upstream release execution loads the config response guard", () => {
 const snapshot = JSON.stringify({
   "initial-version": "0.0.1",
   "bump-minor-pre-major": true,
-  packages: { ".": {} },
+  "tag-separator": "@",
+  packages: { ".": { component: "root" } },
 });
 const jsonResponse = (value) => new Response(JSON.stringify(value), {
   headers: { "content-type": "application/json" },
@@ -109,8 +110,8 @@ test("unrelated blobs, repositories, and API hosts pass through", async () => {
 });
 
 test("preload policy always rejects signoff and a missing initial-version", () => {
-  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "SHT Bot", "bump-minor-pre-major": true, packages: { ".": {} } }) }), /signoff/);
-  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, packages: { ".": {} } }) }), /initial-version/);
+  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ signoff: "SHT Bot", "bump-minor-pre-major": true, "tag-separator": "@", packages: { ".": { component: "root" } } }) }), /signoff/);
+  assert.throws(() => makeGuard({}, { snapshot: JSON.stringify({ "bump-minor-pre-major": true, "tag-separator": "@", packages: { ".": { component: "root" } } }) }), /initial-version/);
 });
 
 test("Node preload guards fetch before the action entry point executes", () => {

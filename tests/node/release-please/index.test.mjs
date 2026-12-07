@@ -10,6 +10,7 @@ import {
   readConfig,
   validateInitialVersion,
   validateReleaseDefaults,
+  validateTagFormat,
   validateLabels,
   rejectSignoff,
   validateToken,
@@ -306,4 +307,19 @@ test("any other label value is rejected, including comma-separated lists", () =>
 
 test("package-level labels are not honored by release-please, so they are not policed", () => {
   validateLabels({ packages: { ".": { label: "anything", "release-label": "anything" } } });
+});
+
+test("the repository's own configuration follows the shared tag format", () => {
+  validateTagFormat(readConfig(path.resolve(import.meta.dirname, "../../..")));
+});
+
+test("tag format falls back to release-please defaults and names every violation", () => {
+  const error = failure(() => validateTagFormat({ packages: { a: { component: "a" }, b: { component: "b", "tag-separator": "@" }, c: {} } }));
+  assert.match(error.message, /Package 'a'.*tag-separator: "-"/);
+  assert.match(error.message, /Package 'c'.*component: unset/);
+  assert.doesNotMatch(error.message, /Package 'b'/);
+});
+
+test("a Go module is tagged from its path", () => {
+  validateTagFormat({ "release-type": "go", packages: { ".": { "include-component-in-tag": false }, "x/y": { component: "x/y", "tag-separator": "/" } } });
 });

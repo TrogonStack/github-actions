@@ -5,6 +5,7 @@ import {
   InputError,
   validateInitialVersion,
   validateReleaseDefaults,
+  validateTagFormat,
   rejectSignoff,
   validateLabels,
   RELEASE_LABELS,
@@ -18,6 +19,7 @@ export function createConfigFetchGuard(fetch, { snapshot, repository, apiUrl = "
   const bytes = Buffer.from(snapshot);
   const config = JSON.parse(bytes.toString("utf8"));
   validateReleaseDefaults(config);
+  validateTagFormat(config);
   rejectSignoff(config);
   validateLabels(config);
   validateInitialVersion(config);

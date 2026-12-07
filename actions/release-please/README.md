@@ -82,7 +82,7 @@ Those paths are not inputs. One location for every repository is the reason
 this action exists; a knob invites back the drift it was built to remove.
 
 Use this configuration as a starting point. Adapt `packages`, the release type,
-tag formatting, changelog sections and plugins to the repository:
+changelog sections and plugins to the repository:
 
 ```json
 {
@@ -151,8 +151,29 @@ Explicit values must be booleans; `null` and strings are rejected. `signoff`
 must not be set, because the GitHub App already signs and attributes release
 commits.
 
+### Tag format
+
+Every release is tagged `<component>@v<version>`, as set out in the
+[Release tag format ADR][tag-adr]. Each package must resolve, with a package
+value replacing a top-level one and release-please's defaults filling the gaps,
+to `include-component-in-tag: true`, `include-v-in-tag: true`,
+`tag-separator: "@"` and a non-empty `component` set on the package. The
+release-please default separator is `-`, so `tag-separator` must be set.
+
+Go modules (`release-type: go`) are the exception, because Go resolves a
+version from the tag:
+
+- A module at path `.` resolves to `include-component-in-tag: false` and
+  `include-v-in-tag: true`, tagged `v<version>`.
+- A module in a subdirectory resolves to `include-component-in-tag: true`,
+  `include-v-in-tag: true`, `tag-separator: "/"` and a `component` equal to its
+  path, tagged `<path>/v<version>`.
+
+The action reports every package that does not match, with what it resolves to
+and the settings to add.
+
 Other boolean settings are checked for their types, without forcing a shared
-value. Settings such as tag formatting, `release-type`
+value. Settings such as `release-type`
 and plugins remain repository-specific. `versioning` must be a string when
 provided, and its effective value must not be `always-bump-patch`, which would
 override the required feature-bump behavior.
@@ -194,3 +215,4 @@ monorepo that needs them should read the `paths_released` array instead.
 | `token` | required | GitHub App installation token that opens the release pull request and pushes the tag. |
 
 [release-please]: https://github.com/googleapis/release-please
+[tag-adr]: https://github.com/straw-hat-team/adr/blob/main/src/adrs/6193134117/README.md
