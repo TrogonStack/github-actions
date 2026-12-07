@@ -11,6 +11,7 @@ import {
   validateInitialVersion,
   validateReleaseDefaults,
   validateTagFormat,
+  parseLegacyVTag,
   validateLabels,
   rejectSignoff,
   validateToken,
@@ -322,4 +323,33 @@ test("tag format falls back to release-please defaults and names every violation
 
 test("a Go module is tagged from its path", () => {
   validateTagFormat({ "release-type": "go", packages: { ".": { "include-component-in-tag": false }, "x/y": { component: "x/y", "tag-separator": "/" } } });
+});
+
+test("legacy-v-tag accepts a bare v<version> tag only when opted in", () => {
+  const bare = { packages: { a: { component: "a", "include-component-in-tag": false, "tag-separator": "@" } } };
+  validateTagFormat(bare, { legacyVTag: true });
+  assert.throws(() => validateTagFormat(bare), /include-component-in-tag/);
+  assert.throws(() => validateTagFormat(bare, { legacyVTag: false }), /include-component-in-tag/);
+});
+
+test("legacy-v-tag is rejected with more than one package", () => {
+  const options = { component: "a", "include-component-in-tag": false, "tag-separator": "@" };
+  assert.throws(() => validateTagFormat({ packages: { a: options, b: { ...options, component: "b" } } }, { legacyVTag: true }), /single package/);
+});
+
+test("legacy-v-tag leaves the standard format and Go rules in force", () => {
+  validateTagFormat({ packages: { a: { component: "a", "tag-separator": "@" } } }, { legacyVTag: true });
+  assert.throws(() => validateTagFormat({ packages: { a: { component: "a" } } }, { legacyVTag: true }), /tag-separator/);
+  assert.throws(
+    () => validateTagFormat({ "release-type": "go", packages: { "x/y": { "include-component-in-tag": false } } }, { legacyVTag: true }),
+    /Go module/,
+  );
+});
+
+test("legacy-v-tag parses only explicit booleans", () => {
+  assert.equal(parseLegacyVTag(undefined), false);
+  assert.equal(parseLegacyVTag(""), false);
+  assert.equal(parseLegacyVTag("false"), false);
+  assert.equal(parseLegacyVTag(" true "), true);
+  assert.throws(() => parseLegacyVTag("yes"), /must be "true" or "false"/);
 });
