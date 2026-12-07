@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.4.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.3.0...release-please@v0.4.0) (2026-12-07)
+
+
+### ⚠ BREAKING CHANGES
+
+* **release-please:** the `require-initial-version` input is removed. Every package must set `initial-version`, or the configuration must set it once at the top level.
+
+### Features
+
+* **release-please:** Force the release:pending and release:tagged labels ([#56](https://github.com/TrogonStack/github-actions/issues/56)) ([f80a343](https://github.com/TrogonStack/github-actions/commit/f80a343d4d68ef877ea3b2ce0e5379d114b1024b))
+* **release-please:** Require initial-version with no opt-out ([#54](https://github.com/TrogonStack/github-actions/issues/54)) ([b9a38bb](https://github.com/TrogonStack/github-actions/commit/b9a38bb46433c6e3d85295aa70fa4255b61ab0c2))
+
+
+### Bug Fixes
+
+* **release-please:** Stop relabeling existing pull requests ([#57](https://github.com/TrogonStack/github-actions/issues/57)) ([16a95e0](https://github.com/TrogonStack/github-actions/commit/16a95e02c31e61f2e229b90b1909297931c89e00))
+
 ## [0.3.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.2.0...release-please@v0.3.0) (2026-12-06)
 
 
