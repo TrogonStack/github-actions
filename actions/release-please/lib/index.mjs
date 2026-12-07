@@ -2,9 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { getInput, info, setFailed } from "./core.mjs";
-import { migrateLegacyLabels, RELEASE_LABELS } from "./migrate-labels.mjs";
 
-export { RELEASE_LABELS };
+// The labels release-please uses to find release pull requests. Terraform
+// creates them in every repository, and the configuration cannot change them.
+export const RELEASE_LABELS = Object.freeze({
+  label: "release:pending",
+  "release-label": "release:tagged",
+});
 
 export const CONFIG_FILE = ".github/release-please-config.json";
 
@@ -204,7 +208,7 @@ export function readConfig(workspace) {
   }
 }
 
-export async function main() {
+export function main() {
   try {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
     const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
@@ -216,21 +220,6 @@ export async function main() {
     for (const line of logs) {
       info(line);
     }
-
-    let migrated;
-    try {
-      migrated = await migrateLegacyLabels({
-        token: getInput("token"),
-        repository: process.env.GITHUB_REPOSITORY,
-        apiUrl: process.env.GITHUB_API_URL ?? "https://api.github.com",
-      });
-    } catch (thrown) {
-      // Reported as an annotation like any other failure of this step. The
-      // message names the request and status, never the token.
-      setFailed(`Could not relabel legacy release pull requests: ${thrown.message}`);
-      return;
-    }
-    info(`Relabeled ${migrated} pending release pull request(s) from the legacy autorelease label.`);
   } catch (thrown) {
     if (thrown instanceof InputError || thrown instanceof TypeError) {
       setFailed(thrown.message);

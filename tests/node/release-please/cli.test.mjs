@@ -5,7 +5,6 @@ import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 
-const stub = path.resolve(import.meta.dirname, "fixtures/empty-github.mjs");
 const entry = path.resolve(import.meta.dirname, "../../../actions/release-please/lib/main.mjs");
 
 function config(overrides = {}) {
@@ -28,11 +27,9 @@ function run(t, contents, script = entry, tokens = {}) {
     fs.mkdirSync(path.join(workspace, ".github"));
     fs.writeFileSync(path.join(workspace, ".github/release-please-config.json"), JSON.stringify(contents));
   }
-  const result = spawnSync(process.execPath, ["--import", tokens.STUB ?? stub, script], {
+  const result = spawnSync(process.execPath, [script], {
     env: {
       ...process.env,
-      GITHUB_REPOSITORY: "example/repository",
-      GITHUB_API_URL: "https://api.github.test",
       GITHUB_WORKSPACE: workspace,
       INPUT_TOKEN: APP_TOKEN,
       WORKFLOW_TOKEN,
@@ -173,29 +170,4 @@ test("CLI accepts the shared labels, set or omitted", (t) => {
 test("CLI ignores a package-level label, which release-please drops", (t) => {
   const result = run(t, config({ packages: { ".": { label: "other" } } }));
   assert.equal(result.status, 0, result.stdout + result.stderr);
-});
-
-test("CLI looks for pull requests with the legacy pending label after validating", (t) => {
-  const log = path.join(os.tmpdir(), `release-please-stub-${process.pid}-${Date.now()}.log`);
-  t.after(() => fs.rmSync(log, { force: true }));
-  const result = run(t, config(), entry, { STUB_LOG: log });
-  assert.equal(result.status, 0, result.stdout + result.stderr);
-  const requests = fs.readFileSync(log, "utf8");
-  assert.match(requests, /GET https:\/\/api\.github\.test\/repos\/example\/repository\/issues\?.*labels=autorelease%3A%20pending/);
-  assert.doesNotMatch(requests, /tagged/);
-  assert.match(result.stdout, /Relabeled 0 pending release pull request/);
-
-  const invalid = path.join(os.tmpdir(), `release-please-stub-invalid-${process.pid}-${Date.now()}.log`);
-  t.after(() => fs.rmSync(invalid, { force: true }));
-  rejected(run(t, config({ label: "x" }), entry, { STUB_LOG: invalid }), /label/);
-  assert.equal(fs.existsSync(invalid), false, "an invalid configuration must not reach the API");
-});
-
-test("CLI fails the step with a readable annotation when relabeling fails, without the token", (t) => {
-  const failing = path.resolve(import.meta.dirname, "fixtures/forbidden-github.mjs");
-  const result = run(t, config(), entry, { STUB: failing });
-  assert.equal(result.status, 1, result.stdout + result.stderr);
-  assert.match(result.stdout, /::error::Could not relabel legacy release pull requests: GET \/issues failed with HTTP 403/);
-  assert.equal(result.stderr, "");
-  assert.ok(!result.stdout.includes(APP_TOKEN));
 });

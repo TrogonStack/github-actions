@@ -165,15 +165,11 @@ comma-separated list, is rejected. Release-please ignores both settings inside
 `packages`, so they are not checked there. The labels must exist in the
 repository, which Terraform manages.
 
-Before releasing, the action relabels release pull requests that still carry
-the older `autorelease: pending` label with `release:pending`, because that is
-how release-please finds an open release pull request, or a merged one it has
-not tagged yet. It only touches open or merged pull requests from a
-`release-please--` branch in the same repository, adds the new label before
-removing the old one, and does nothing once none are left. Past releases keep
-`autorelease: tagged`, because release-please applies `release-label` after
-tagging and never searches for it. This needs the `permission-issues: write`
-the starter workflow already requests.
+The action never edits pull requests. Release-please finds an open release
+pull request by `release:pending`, so one that still carries the older
+`autorelease: pending` label is not recognized after the switch. Close it and
+release-please opens a fresh one. Past releases keep `autorelease: tagged`,
+which release-please never searches for.
 
 Every package must set `initial-version`, or the configuration must set one at
 the top level, because without it release-please chooses the first version on
