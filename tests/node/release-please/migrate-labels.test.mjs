@@ -28,7 +28,7 @@ function github({ issues = {}, pulls = {}, failDelete = false, plain = false }) 
 const pr = (ref, extra = {}) => ({ state: "open", merged_at: null, head: { ref, repo: { full_name: "example/repository" } }, ...extra });
 const options = (fetch) => ({ fetch, token: "ghs_x", repository: "example/repository", apiUrl: "https://api.github.com" });
 
-test("open and merged release pull requests are relabeled, adding before removing", async () => {
+test("pending release pull requests are relabeled, adding before removing", async () => {
   const { fetch, calls } = github({
     issues: { "autorelease: pending": [1, 2], "autorelease: tagged": [3] },
     pulls: {
@@ -37,17 +37,16 @@ test("open and merged release pull requests are relabeled, adding before removin
       3: pr("release-please--branches--main", { state: "closed", merged_at: "2026-01-01T00:00:00Z" }),
     },
   });
-  assert.equal(await migrateLegacyLabels(options(fetch)), 3);
+  assert.equal(await migrateLegacyLabels(options(fetch)), 2);
   const writes = calls.filter((call) => call.method !== "GET").map((call) => `${call.method} ${call.path} ${JSON.stringify(call.body ?? null)}`);
   assert.deepEqual(writes, [
     'POST /repos/example/repository/issues/1/labels {"labels":["release:pending"]}',
     "DELETE /repos/example/repository/issues/1/labels/autorelease%3A%20pending null",
     'POST /repos/example/repository/issues/2/labels {"labels":["release:pending"]}',
     "DELETE /repos/example/repository/issues/2/labels/autorelease%3A%20pending null",
-    'POST /repos/example/repository/issues/3/labels {"labels":["release:tagged"]}',
-    "DELETE /repos/example/repository/issues/3/labels/autorelease%3A%20tagged null",
   ]);
   assert.ok(calls.every((call) => call.auth === "Bearer ghs_x"));
+  assert.ok(calls.every((call) => !call.path.includes("tagged")), "tagged pull requests are never listed or touched");
 });
 
 test("only same-repository release-please branches that release-please reads are touched", async () => {
@@ -64,10 +63,10 @@ test("only same-repository release-please branches that release-please reads are
   assert.deepEqual(calls.filter((call) => call.method !== "GET"), []);
 });
 
-test("a rerun with nothing legacy left makes only the two list requests", async () => {
+test("a rerun with nothing legacy left makes a single list request", async () => {
   const { fetch, calls } = github({});
   assert.equal(await migrateLegacyLabels(options(fetch)), 0);
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.ok(calls.every((call) => call.method === "GET" && call.path.startsWith("/repos/example/repository/issues?state=all")));
 });
 
@@ -91,7 +90,7 @@ test("pagination collects every page before relabeling", async () => {
     return json({}, 500);
   };
   assert.equal(await migrateLegacyLabels(options(fetch)), 0);
-  assert.deepEqual(pages, [1, 2, 1]);
+  assert.deepEqual(pages, [1, 2]);
 });
 
 test("an API failure stops the run without leaking the token", async () => {

@@ -5,13 +5,12 @@ export const RELEASE_LABELS = Object.freeze({
   "release-label": "release:tagged",
 });
 
-// release-please finds a pending or merged-untagged release pull request by its
-// label, so a pull request still carrying the legacy label would stop being
-// recognized the moment the configured label changes.
-export const LEGACY_LABELS = Object.freeze([
-  { from: "autorelease: pending", to: RELEASE_LABELS.label },
-  { from: "autorelease: tagged", to: RELEASE_LABELS["release-label"] },
-]);
+// release-please finds an open release pull request, and a merged one it has
+// not tagged yet, by the `label` setting, so a pull request still carrying the
+// legacy label would stop being recognized once that setting changes. The
+// `release-label` setting is only ever applied after tagging and never searched
+// for, so `autorelease: tagged` on past releases is left alone.
+export const LEGACY_LABEL = Object.freeze({ from: "autorelease: pending", to: RELEASE_LABELS.label });
 
 const BRANCH_PREFIX = "release-please--";
 const PAGE_SIZE = 100;
@@ -50,7 +49,8 @@ export async function migrateLegacyLabels({ fetch = globalThis.fetch, token, rep
   }
 
   let migrated = 0;
-  for (const { from, to } of LEGACY_LABELS) {
+  {
+    const { from, to } = LEGACY_LABEL;
     for (const number of await labeled(from)) {
       const pull = await call("GET", `/pulls/${number}`);
       const sameRepository = pull.head?.repo?.full_name?.toLowerCase() === repository.toLowerCase();
