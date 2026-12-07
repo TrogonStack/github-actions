@@ -217,3 +217,15 @@ test("CLI takes the Go exception from the top-level release-type unless the pack
   assert.equal(resolved(t, { ".": {} }, go).status, 0);
   rejected(resolved(t, { ".": { "release-type": "simple" } }, go), /<component>@v<version>/);
 });
+
+test("CLI drops a Go major-version directory from the tag prefix", (t) => {
+  const root = { "release-type": "go", "include-component-in-tag": false };
+  const sub = (component) => ({ "release-type": "go", component, "tag-separator": "/" });
+  assert.equal(resolved(t, { v2: root }).status, 0);
+  assert.equal(resolved(t, { "sub/v2": sub("sub") }).status, 0);
+  assert.equal(resolved(t, { "sub/v10": sub("sub") }).status, 0);
+  rejected(resolved(t, { v2: sub("v2") }), /Package 'v2'.*`v<version>`/);
+  rejected(resolved(t, { "sub/v2": sub("sub/v2") }), /`sub\/v<version>`.*Add "component": "sub"/);
+  rejected(resolved(t, { "sub/v1": sub("sub") }), /`sub\/v1\/v<version>`.*"component": "sub\/v1"/);
+  rejected(resolved(t, { subv2: sub("sub") }), /`subv2\/v<version>`.*"component": "subv2"/);
+});

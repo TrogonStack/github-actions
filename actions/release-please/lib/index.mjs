@@ -134,10 +134,21 @@ export function validateReleaseDefaults(config) {
 // releases without a repository-specific convention. Go modules are the one
 // exception, because `go get` resolves a version from the tag itself: the module
 // at the root is tagged `v<version>` and one in a subdirectory `<path>/v<version>`.
+// Go drops a trailing major version directory (`v2` and up) from that prefix, so
+// the module in `sub/v2` is tagged `sub/v2.0.0` and the one in `v2` is `v2.0.0`.
 // Release-please's own defaults apply to anything left unset, and a package value
 // replaces a top-level one.
 const SHARED_TAG = Object.freeze({ "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "@" });
 const RELEASE_PLEASE_TAG_DEFAULTS = Object.freeze({ "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "-" });
+
+function goTagPrefix(name) {
+  const segments = name.split("/");
+  if (/^v([2-9][0-9]*|[1-9][0-9]+)$/.test(segments[segments.length - 1])) {
+    segments.pop();
+  }
+  const prefix = segments.join("/");
+  return prefix === "" ? "." : prefix;
+}
 
 export function validateTagFormat(config) {
   const problems = [];
@@ -154,12 +165,13 @@ export function validateTagFormat(config) {
 
     let expected;
     let format;
-    if (releaseType === "go" && name === ".") {
+    const prefix = releaseType === "go" ? goTagPrefix(name) : undefined;
+    if (releaseType === "go" && prefix === ".") {
       expected = { "include-component-in-tag": false, "include-v-in-tag": true };
       format = "`v<version>`";
     } else if (releaseType === "go") {
-      expected = { "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "/", component: name };
-      format = `\`${name}/v<version>\``;
+      expected = { "include-component-in-tag": true, "include-v-in-tag": true, "tag-separator": "/", component: prefix };
+      format = `\`${prefix}/v<version>\``;
     } else {
       expected = { ...SHARED_TAG, component: isSet(resolved.component) ? resolved.component : "<component>" };
       format = "`<component>@v<version>`";

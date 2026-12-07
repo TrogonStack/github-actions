@@ -168,6 +168,10 @@ version from the tag:
 - A module in a subdirectory resolves to `include-component-in-tag: true`,
   `include-v-in-tag: true`, `tag-separator: "/"` and a `component` equal to its
   path, tagged `<path>/v<version>`.
+- Go drops a trailing major version directory (`v2` and up) from the tag
+  prefix, so the rules apply to the path without it. A module in `v2` is
+  tagged like one at `.`, as `v2.0.0`, and one in `sub/v2` has `component`
+  `sub` and is tagged `sub/v2.0.0`. `sub/v1` and `subv2` are not stripped.
 
 The action reports every package that does not match, with what it resolves to
 and the settings to add.
