@@ -10,6 +10,7 @@ import {
   readConfig,
   validateInitialVersion,
   validateReleaseDefaults,
+  validateLabels,
   rejectSignoff,
   validateToken,
 } from "../../../actions/release-please/lib/index.mjs";
@@ -289,4 +290,20 @@ test("versioning preserves valid strings and own-property overrides", () => {
     failure(() => validateReleaseDefaults({ versioning, packages: { ".": { versioning: "default" } } }));
     failure(() => validateReleaseDefaults({ versioning: "always-bump-patch", packages: { ".": { versioning } } }));
   }
+});
+
+test("labels may be omitted or exactly the shared values", () => {
+  validateLabels({ packages: {} });
+  validateLabels({ label: "release:pending", "release-label": "release:tagged", packages: {} });
+});
+
+test("any other label value is rejected, including comma-separated lists", () => {
+  for (const value of ["autorelease: pending", "release:pending,release:tagged", "release:pending,", " release:pending", "", null, 1, ["release:pending"]]) {
+    assert.match(failure(() => validateLabels({ label: value })).message, /`label`.*"release:pending"/);
+  }
+  assert.match(failure(() => validateLabels({ "release-label": "release:pending" })).message, /`release-label`.*"release:tagged"/);
+});
+
+test("package-level labels are not honored by release-please, so they are not policed", () => {
+  validateLabels({ packages: { ".": { label: "anything", "release-label": "anything" } } });
 });

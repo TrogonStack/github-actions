@@ -1,3 +1,3 @@
 import { main } from "./index.mjs";
 
-main();
+await main();
