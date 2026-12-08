@@ -172,6 +172,11 @@ version from the tag:
   prefix, so the rules apply to the path without it. A module in `v2` is
   tagged like one at `.`, as `v2.0.0`, and one in `sub/v2` has `component`
   `sub` and is tagged `sub/v2.0.0`. `sub/v1` and `subv2` are not stripped.
+- A `go` package in a subdirectory without its own `go.mod`, such as a binary
+  under `cmd/` built from the root module, is not a module. Go never resolves
+  it by tag, so it follows the shared `<component>@v<version>` format. A
+  directory missing from the checkout, as in a sparse one, is treated as a
+  module.
 
 The action reports every package that does not match, with what it resolves to
 and the settings to add.

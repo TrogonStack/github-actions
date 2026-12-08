@@ -159,10 +159,20 @@ export function parseLegacyVTag(value) {
   throw new InputError(`\`legacy-v-tag\` must be "true" or "false", got ${JSON.stringify(value)}.`);
 }
 
+// A `go` package is only a Go module when its directory holds a `go.mod`. A
+// binary built from a module further up is released by name like any other
+// package, since Go never resolves it by tag. A directory missing from the
+// checkout, as in a sparse one, proves nothing, so it stays a module, and so
+// does the repository root, which is where a module's own go.mod lives.
+export function goModuleIn(workspace) {
+  return (dir) =>
+    path.normalize(dir) === "." || !fs.existsSync(path.join(workspace, dir)) || fs.existsSync(path.join(workspace, dir, "go.mod"));
+}
+
 // `legacyVTag` lets a package keep a bare `v<version>` tag for consumers that
 // already resolve releases by it. Two packages would collide on that tag, so it
 // is only allowed in a repository with a single package.
-export function validateTagFormat(config, { legacyVTag = false } = {}) {
+export function validateTagFormat(config, { legacyVTag = false, isGoModule = () => true } = {}) {
   const entries = packageOptions(config);
   if (legacyVTag && entries.length > 1) {
     throw new InputError(
@@ -173,7 +183,8 @@ export function validateTagFormat(config, { legacyVTag = false } = {}) {
   for (const [name, options] of entries) {
     const resolve = (key) =>
       Object.hasOwn(options, key) ? options[key] : Object.hasOwn(config, key) ? config[key] : RELEASE_PLEASE_TAG_DEFAULTS[key];
-    const releaseType = Object.hasOwn(options, "release-type") ? options["release-type"] : config["release-type"];
+    const declaredType = Object.hasOwn(options, "release-type") ? options["release-type"] : config["release-type"];
+    const releaseType = declaredType === "go" && !isGoModule(name) ? "go-binary" : declaredType;
     const resolved = {
       "include-component-in-tag": resolve("include-component-in-tag"),
       "include-v-in-tag": resolve("include-v-in-tag"),
@@ -306,9 +317,10 @@ export function readConfig(workspace) {
 export function main() {
   try {
     validateToken(getInput("token"), process.env.WORKFLOW_TOKEN);
-    const config = readConfig(process.env.GITHUB_WORKSPACE ?? process.cwd());
+    const workspace = process.env.GITHUB_WORKSPACE ?? process.cwd();
+    const config = readConfig(workspace);
     validateReleaseDefaults(config);
-    validateTagFormat(config, { legacyVTag: parseLegacyVTag(getInput("legacy-v-tag")) });
+    validateTagFormat(config, { legacyVTag: parseLegacyVTag(getInput("legacy-v-tag")), isGoModule: goModuleIn(workspace) });
     rejectSignoff(config);
     validateLabels(config);
     const logs = validateInitialVersion(config);

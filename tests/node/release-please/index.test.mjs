@@ -11,6 +11,7 @@ import {
   validateInitialVersion,
   validateReleaseDefaults,
   validateTagFormat,
+  goModuleIn,
   parseLegacyVTag,
   validateLabels,
   rejectSignoff,
@@ -323,6 +324,28 @@ test("tag format falls back to release-please defaults and names every violation
 
 test("a Go module is tagged from its path", () => {
   validateTagFormat({ "release-type": "go", packages: { ".": { "include-component-in-tag": false }, "x/y": { component: "x/y", "tag-separator": "/" } } });
+});
+
+test("a Go binary without its own go.mod is tagged by name", () => {
+  const config = { "release-type": "go", packages: { "cmd/tool": { component: "tool", "tag-separator": "@" } } };
+  validateTagFormat(config, { isGoModule: () => false });
+  assert.throws(() => validateTagFormat(config), /Go module.*cmd\/tool\/v<version>/);
+  assert.throws(
+    () => validateTagFormat({ "release-type": "go", packages: { "cmd/tool": { component: "tool" } } }, { isGoModule: () => false }),
+    /tag-separator/,
+  );
+});
+
+test("goModuleIn reads go.mod from the checkout", () => {
+  const workspace = fs.mkdtempSync(path.join(os.tmpdir(), "go-module-"));
+  fs.mkdirSync(path.join(workspace, "cmd/tool"), { recursive: true });
+  fs.mkdirSync(path.join(workspace, "sub"), { recursive: true });
+  fs.writeFileSync(path.join(workspace, "sub/go.mod"), "module example.com/sub\n");
+  const isGoModule = goModuleIn(workspace);
+  assert.equal(isGoModule("cmd/tool"), false);
+  assert.equal(isGoModule("sub"), true);
+  assert.equal(isGoModule("missing"), true);
+  assert.equal(isGoModule("."), true);
 });
 
 test("legacy-v-tag accepts a bare v<version> tag only when opted in", () => {
