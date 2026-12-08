@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/TrogonStack/github-actions/compare/release-please@v0.5.0...release-please@v0.5.1) (2026-12-08)
+
+
+### Bug Fixes
+
+* **release-please:** Tag a Go binary without its own go.mod by name ([#61](https://github.com/TrogonStack/github-actions/issues/61)) ([4552065](https://github.com/TrogonStack/github-actions/commit/4552065c73696210035606c569f9fc5e4cdb4e46))
+
 ## [0.5.0](https://github.com/TrogonStack/github-actions/compare/release-please@v0.4.0...release-please@v0.5.0) (2026-12-07)
 
 
